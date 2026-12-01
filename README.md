@@ -9,7 +9,7 @@
 | Đề tài | Xây dựng kho dữ liệu cho sàn thương mại điện tử đa người bán |
 | Giảng viên hướng dẫn | TS. Nguyễn Thị Thu Hiên |
 | Lớp | DAE1408 - 20261 - 01 |
-| Nhóm | 05 — Đỗ Hữu Mạnh, Đào Minh Nhật, Nguyễn Thiện Quang, Đỗ Ngọc Quý (nhóm trưởng) |
+| Nhóm | 05 — Đỗ Hữu Mạnh, Đào Minh Nhật, Nguyễn Thiện Quang, Đỗ Ngọc Quý|
 | Mã nguồn | <https://github.com/manhdh2108/e-commerce/tree/quybruno> |
 | Công nghệ chính | Python 3.12 · PostgreSQL 15 · Docker · Streamlit · Plotly |
 
@@ -17,13 +17,20 @@
 
 ## Mục lục
 
-1. [Giới thiệu bài toán](#1-giới-thiệu-bài-toán)
-2. [Chức năng đã hoàn thiện](#2-chức-năng-đã-hoàn-thiện)
-3. [Môi trường và công cụ](#3-môi-trường-và-công-cụ)
-4. [Cài đặt và chạy chương trình](#4-cài-đặt-và-chạy-chương-trình)
-5. [Cấu trúc thư mục](#5-cấu-trúc-thư-mục)
-6. [Tài liệu dự án](#6-tài-liệu-dự-án)
-7. [Thành viên nhóm và phân công công việc](#7-thành-viên-nhóm-và-phân-công-công-việc)
+- [Xây dựng kho dữ liệu cho sàn thương mại điện tử đa người bán](#xây-dựng-kho-dữ-liệu-cho-sàn-thương-mại-điện-tử-đa-người-bán)
+  - [Mục lục](#mục-lục)
+  - [1. Giới thiệu bài toán](#1-giới-thiệu-bài-toán)
+  - [2. Chức năng đã hoàn thiện](#2-chức-năng-đã-hoàn-thiện)
+  - [3. Môi trường và công cụ](#3-môi-trường-và-công-cụ)
+  - [4. Cài đặt và chạy chương trình](#4-cài-đặt-và-chạy-chương-trình)
+    - [4.1. Cài đặt](#41-cài-đặt)
+    - [4.2. Chuẩn bị dữ liệu nguồn](#42-chuẩn-bị-dữ-liệu-nguồn)
+    - [4.3. Khởi tạo kho và chạy ETL](#43-khởi-tạo-kho-và-chạy-etl)
+    - [4.4. Dashboard](#44-dashboard)
+    - [4.5. Kiểm thử và đo hiệu năng](#45-kiểm-thử-và-đo-hiệu-năng)
+  - [5. Cấu trúc thư mục](#5-cấu-trúc-thư-mục)
+  - [6. Tài liệu dự án](#6-tài-liệu-dự-án)
+  - [7. Thành viên nhóm và phân công công việc](#7-thành-viên-nhóm-và-phân-công-công-việc)
 
 ---
 
@@ -266,4 +273,4 @@ e-commerce/
 | 3 | Nguyễn Thiện Quang | B23DCKD056 | Thiết kế kiến trúc Data Warehouse | Viết đề cương, phân rã bài toán nghiệp vụ và xác định bộ chỉ số KPI; thiết kế mô hình dữ liệu đa chiều (Star/Galaxy Schema, các bảng Fact và Dimension), xác định độ hạt (Grain) và chiến lược SCD cho từng thực thể; đề xuất kịch bản thực nghiệm hiệu năng; tổng hợp, biên tập và hoàn thiện tiểu luận |
 | 4 | Đỗ Ngọc Quý | B23DCKD058 | Nhóm trưởng, phụ trách chính triển khai kỹ thuật ETL | Triển khai vật lý kho dữ liệu và các luồng tích hợp, biến đổi dữ liệu (ETL/OLAP) theo thiết kế; cấu hình kỹ thuật tối ưu truy vấn (chỉ mục, phân vùng bảng, kế hoạch thực thi); viết truy vấn phân tích đa chiều và xây dựng Dashboard; thiết lập môi trường đo kiểm và chạy thực nghiệm hiệu năng; quản lý phiên bản (Git) và rà soát mã nguồn |
 
-Một số thành viên làm chung trên một tài khoản git, nên lịch sử commit không phản ánh đầy đủ phần việc của từng người.
+
