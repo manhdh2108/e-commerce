@@ -1,4 +1,4 @@
--- PLAN 5.1 / 5.3.4 / 5.6 / 4.7 — Bảng audit (lịch sử nạp, cách ly, chất lượng, đối soát) và từ điển dữ liệu.
+-- Bảng audit: lịch sử nạp, cách ly lỗi, chất lượng dữ liệu, đối soát và từ điển dữ liệu.
 
 CREATE TABLE IF NOT EXISTS audit.batch_log (
   batch_id        bigserial PRIMARY KEY,

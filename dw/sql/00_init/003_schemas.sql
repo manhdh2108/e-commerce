@@ -1,4 +1,4 @@
--- PLAN 1.1 — Các schema logic theo đề xuất mục 3. Chạy trên database `dwh` bằng `dw_etl`.
+-- Các schema của kho. Chạy trên database dwh bằng dw_etl.
 --   psql -U dw_etl -d dwh -v ON_ERROR_STOP=1 -f 003_schemas.sql
 
 CREATE SCHEMA IF NOT EXISTS raw;    -- bản trích nguyên trạng từng batch, chỉ INSERT
@@ -28,6 +28,6 @@ GRANT USAGE ON SCHEMA audit TO dw_analyst;
 GRANT SELECT ON ALL TABLES IN SCHEMA audit TO dw_analyst;
 ALTER DEFAULT PRIVILEGES IN SCHEMA audit GRANT SELECT ON TABLES TO dw_analyst;
 
--- (ALTER ROLE dw_analyst ... read_only nằm ở 001 vì cần superuser)
+-- (chế độ chỉ đọc của dw_analyst đặt ở 001 vì cần superuser)
 ALTER DATABASE dwh SET search_path = dw, mart, public;
 ALTER DATABASE dwh SET timezone = 'Asia/Ho_Chi_Minh';

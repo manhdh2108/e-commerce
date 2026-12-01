@@ -1,6 +1,6 @@
 # Thiết kế kịch bản mock — Catalog và người bán
 
-> **Cập nhật hướng cấu hình:** Xem [MOCK_CATALOG_SELLER_CONFIG.md](mock-design/MOCK_CATALOG_SELLER_CONFIG.md). Đồng bộ được tách ra màn chính; Catalog & Seller còn 4 nhóm nghiệp vụ. Danh sách hành động và form trong tài liệu mới thay thế phần cấu hình/số mặc định ở mục 8 dưới đây. Chi tiết tác động dữ liệu trong tài liệu này tiếp tục là đề xuất để bàn sau.
+> **Cập nhật hướng cấu hình:** Xem [MOCK_CATALOG_SELLER_CONFIG.md](mock-design/configuration/MOCK_CATALOG_SELLER_CONFIG.md). Đồng bộ được tách ra màn chính; Catalog & Seller còn 4 nhóm nghiệp vụ. Danh sách hành động và form trong tài liệu mới thay thế phần cấu hình/số mặc định ở mục 8 dưới đây. Chi tiết tác động dữ liệu trong tài liệu này tiếp tục là đề xuất để bàn sau.
 
 **Trạng thái: Đề xuất để thảo luận, chưa triển khai.** Quyền và hành vi dưới đây chưa được coi là rule đã chốt. Rule đã chốt về đồng bộ append-only tại [MOCK_SYSTEM_RULES.md](mock-design/MOCK_SYSTEM_RULES.md) luôn được giữ nguyên.
 

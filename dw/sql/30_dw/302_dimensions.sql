@@ -1,5 +1,5 @@
--- PLAN 4.2 — Dimension (cấu trúc). Dữ liệu được nạp bởi ETL (bước 08); ở đây chỉ tạo bảng
--- và hai thành viên đặc biệt: -1 = không áp dụng, 0 = chưa xác định (đề xuất mục 5).
+-- Cấu trúc các dimension (dữ liệu do ETL nạp) và hai thành viên đặc biệt:
+-- -1 = không áp dụng, 0 = chưa xác định.
 -- Cột kỹ thuật SCD2: valid_from (bao gồm) / valid_to (không bao gồm) / is_current.
 
 -- ===================== Cây danh mục =====================
@@ -166,7 +166,7 @@ CREATE TABLE IF NOT EXISTS dw.dim_promotion (
   start_ts          timestamp,
   end_ts            timestamp
 );
--- Nhóm voucher của một dòng hàng (đề xuất Bảng 9: nhóm = toàn bộ voucher trên 1 order_item)
+-- Nhóm voucher: toàn bộ voucher trên một order_item
 CREATE TABLE IF NOT EXISTS dw.dim_promotion_group (
   promotion_group_key int PRIMARY KEY,
   group_signature     text NOT NULL UNIQUE,   -- 'promotion_id:weight,…' sắp theo promotion_id

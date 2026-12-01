@@ -1,1 +1,1 @@
-"""Local mock control plane and independent business simulation."""
+"""Mock Studio: điều khiển và mô phỏng nghiệp vụ OLTP chạy cục bộ."""

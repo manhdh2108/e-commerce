@@ -1,6 +1,6 @@
--- PLAN 1.1 — Quyền CHỈ ĐỌC trên nguồn OLTP cho ETL. Chạy trên database `mock_oltp` bằng `mock`.
+-- Cấp quyền CHỈ ĐỌC trên nguồn OLTP cho ETL. Chạy trên database mock_oltp bằng mock.
 --   psql -U mock -d mock_oltp -v ON_ERROR_STOP=1 -f 002_source_grants.sql
--- Nguyên tắc: ETL không bao giờ ghi vào mock_oltp (engine Mock Studio đang ghi và đối chiếu manifest).
+-- ETL không bao giờ ghi vào mock_oltp.
 
 GRANT CONNECT ON DATABASE mock_oltp TO dw_reader;
 GRANT USAGE ON SCHEMA public TO dw_reader;

@@ -1,5 +1,5 @@
--- Kiểm thử measure (PLAN 4.8.7) — PHÍA KHO: đọc ngược fact về mã nguồn (qua dimension) theo đúng thứ tự/định dạng
--- của measure_src.sql để so từng dòng.
+-- Kiểm thử measure, phía kho: đọc ngược fact về mã nguồn qua dimension, cùng thứ tự/định dạng
+-- với measure_src.sql để so từng dòng.
 \pset format unaligned
 \pset tuples_only on
 

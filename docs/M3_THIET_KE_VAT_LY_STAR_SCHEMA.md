@@ -5,7 +5,7 @@ Sản phẩm của Milestone 3 (lộ trình; Kimball – Dimensional Modeling):
 - **3.2** Fact và Dimension kèm PK/FK, sơ đồ star/galaxy schema;
 - **3.3** từ điển dữ liệu: [M3_TU_DIEN_DU_LIEU.md](M3_TU_DIEN_DU_LIEU.md), sinh tự động, gồm 19 bảng và 199 cột.
 
-Cấu trúc đã được **tạo thật** trong database `dwh`, schema `dw`. DDL nằm trong [dw/sql/30_dw/](../../../dw/sql/30_dw/) và [dw/sql/50_audit/](../../../dw/sql/50_audit/); chạy bằng `bash dw/sql/run_ddl.sh` (idempotent). Grain theo [M2](M2_GRAIN_PHAN_TANG.md); quy tắc tích hợp theo [M1](M1_KHAO_SAT_NGUON_CHU_DE_TICH_HOP.md).
+Cấu trúc đã được **tạo thật** trong database `dwh`, schema `dw`. DDL nằm trong [dw/sql/30_dw/](../dw/sql/30_dw/) và [dw/sql/50_audit/](../dw/sql/50_audit/); chạy bằng `bash dw/sql/run_ddl.sh` (idempotent). Grain theo [M2](M2_GRAIN_PHAN_TANG.md); quy tắc tích hợp theo [M1](M1_KHAO_SAT_NGUON_CHU_DE_TICH_HOP.md).
 
 ---
 

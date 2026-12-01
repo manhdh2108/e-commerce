@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Chạy toàn bộ bước khởi tạo (PLAN 1.1) trong container Postgres của Mock Studio.
+# Chạy toàn bộ bước khởi tạo kho trong container Postgres của Mock Studio.
 # Dùng từ Git Bash / WSL:  bash dw/sql/00_init/run_init.sh
 set -euo pipefail
 cd "$(dirname "$0")"

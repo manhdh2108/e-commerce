@@ -1,6 +1,7 @@
-"""Xuất từ điển dữ liệu (audit.data_dictionary) ra Markdown — PLAN 4.7 / Milestone 3.3.
+"""Xuất từ điển dữ liệu (audit.data_dictionary) ra Markdown.
 
     python dw/tools/export_dictionary.py
+
 Đọc qua `docker exec … psql` nên không cần cài driver Postgres trên Windows.
 """
 import csv, io, pathlib, subprocess, sys

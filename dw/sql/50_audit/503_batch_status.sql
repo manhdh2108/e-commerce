@@ -1,4 +1,4 @@
--- PLAN 5.1 — Trạng thái batch theo giai đoạn: RUNNING → EXTRACTED → TRANSFORMED → SUCCESS (hoặc FAILED).
+-- Trạng thái batch: RUNNING → EXTRACTED → TRANSFORMED → SUCCESS (hoặc FAILED).
 -- Chỉ batch SUCCESS mới được dùng làm mốc watermark cho batch kế tiếp.
 ALTER TABLE audit.batch_log DROP CONSTRAINT IF EXISTS batch_log_status_check;
 ALTER TABLE audit.batch_log ADD CONSTRAINT batch_log_status_check

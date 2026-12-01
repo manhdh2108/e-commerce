@@ -1,9 +1,9 @@
--- PLAN 6 — Tầng mart: KPI dùng chung (6.1), materialized view theo tháp phân tầng (M2 §3.2), drill-across (6.2),
--- view cho dashboard (6.3). Chạy bằng dw_etl (chủ sở hữu); idempotent (DROP … CASCADE rồi tạo lại).
--- Quy tắc: MV chỉ lưu measure CỘNG ĐƯỢC + số đếm distinct đúng TẠI grain của MV (hậu tố _na: không cộng lên grain cao hơn);
--- tỷ lệ / bình quân (non-additive) tính trong view từ tử và mẫu đã tổng hợp.
+-- Tầng mart: KPI dùng chung, materialized view theo tháp phân tầng, drill-across và view cho dashboard.
+-- Chạy bằng dw_etl; idempotent (DROP … CASCADE rồi tạo lại).
+-- MV chỉ lưu measure cộng được và số đếm distinct đúng tại grain của MV (hậu tố _na: không cộng lên grain cao hơn);
+-- tỷ lệ / bình quân tính trong view từ tử và mẫu.
 
--- ===================== 6.1 KPI dùng chung (Bảng 11 đề xuất) =====================
+-- ===================== KPI dùng chung =====================
 CREATE TABLE IF NOT EXISTS mart.kpi_definitions (
   kpi_code     text PRIMARY KEY,
   kpi_name     text NOT NULL,
@@ -127,7 +127,7 @@ SELECT month_key, product_id, warehouse_key,
        max(date_key) AS end_date_key, count(*) AS days_present,
        max(quantity_on_hand) FILTER (WHERE rn = 1) AS end_on_hand,          -- tồn cuối kỳ (SA)
        max(quantity_available) FILTER (WHERE rn = 1) AS end_available,
-       max(inventory_value_est) FILTER (WHERE rn = 1) AS end_value_est,     -- 📝 ước tính (G1)
+       max(inventory_value_est) FILTER (WHERE rn = 1) AS end_value_est,     -- giá trị ước tính
        round(avg(quantity_on_hand), 2) AS avg_on_hand,                       -- tồn bình quân ngày (SA)
        sum(qty_sold) AS qty_sold, sum(qty_imported) AS qty_imported, sum(qty_returned) AS qty_returned,
        sum(qty_adjusted) AS qty_adjusted, sum(stockout_flag) AS stockout_days
@@ -152,7 +152,7 @@ JOIN dw.bridge_promotion_group b USING (promotion_group_key)
 GROUP BY 1, 2;
 CREATE UNIQUE INDEX ux_mv_promotion_month ON mart.mv_promotion_month (month_key, promotion_key);
 
--- ===================== KPI theo kỳ (tầng 3–4), tính trực tiếp từ fact atomic → non-additive đúng ở mọi cấp =====================
+-- ===================== KPI theo kỳ: tính trực tiếp từ fact atomic nên đúng ở mọi cấp =====================
 CREATE OR REPLACE VIEW mart.v_kpi_period AS
 SELECT CASE WHEN GROUPING(d.quarter) = 1 THEN 'Năm' WHEN GROUPING(d.month_key) = 1 THEN 'Quý' ELSE 'Tháng' END AS period_level,
        d.year, d.quarter, d.month_key,
@@ -170,7 +170,7 @@ SELECT CASE WHEN GROUPING(d.quarter) = 1 THEN 'Năm' WHEN GROUPING(d.month_key) 
 FROM dw.fact_order_item f JOIN dw.dim_date d USING (date_key) JOIN dw.dim_customer dc USING (customer_key)
 GROUP BY GROUPING SETS ((d.year), (d.year, d.quarter), (d.year, d.quarter, d.month_key));
 
--- ===================== 6.2 Drill-across =====================
+-- ===================== Drill-across =====================
 -- Doanh thu – quảng cáo theo (tháng, kênh): FULL OUTER JOIN trên dimension dùng chung, giữ nhóm chỉ có một phía
 CREATE OR REPLACE VIEW mart.v_drill_sales_ads AS
 SELECT coalesce(s.month_key, a.month_key) AS month_key, m.month_label,
@@ -249,7 +249,7 @@ SELECT 'fact_ad_spend', k.key_name, count(*) FILTER (WHERE k.v = 0), count(*) FI
 FROM dw.fact_ad_spend f CROSS JOIN LATERAL (VALUES ('campaign_key', f.campaign_key), ('channel_key', f.channel_key)) k(key_name, v)
 GROUP BY 1, 2;
 
--- ===================== Refresh (B6 của batch: chỉ chạy sau khi batch SUCCESS) =====================
+-- ===================== Refresh (chỉ chạy sau khi batch SUCCESS) =====================
 CREATE OR REPLACE FUNCTION mart.refresh_all(p_batch bigint) RETURNS TABLE (mv_name text, row_count bigint, seconds numeric)
 LANGUAGE plpgsql AS $$
 #variable_conflict use_column

@@ -6,7 +6,7 @@
 | Trạng thái | ✅ Xong |
 | Liên quan PLAN | Mục 3.1, 3.2 |
 | Liên quan lộ trình | Milestone 2 (Sub 2.1, 2.2), Inmon chương 3, Kimball – grain |
-| Sản phẩm | [M2_GRAIN_PHAN_TANG.md](../data-model/warehouse/M2_GRAIN_PHAN_TANG.md) |
+| Sản phẩm | [M2_GRAIN_PHAN_TANG.md](../M2_GRAIN_PHAN_TANG.md) |
 
 ## 1. Mục tiêu
 
@@ -77,6 +77,6 @@ Ngoại suy khối lượng một năm: Fact 1 ~40.000 dòng; Fact 2 ~6,7 triệ
 
 ## 8. Ảnh hưởng & bước tiếp theo
 
-- Mới: `dw/sql/05_profiling/m2_grain_check.sql`, `docs/implementation/evidence/04_m2_grain_check.txt`, `docs/data-model/warehouse/M2_GRAIN_PHAN_TANG.md`.
+- Mới: `dw/sql/05_profiling/m2_grain_check.sql`, `docs/implementation/evidence/04_m2_grain_check.txt`, `docs/M2_GRAIN_PHAN_TANG.md`.
 - PLAN mục 3 được đánh dấu đã làm, kèm link.
 - Bước tiếp theo: **05 — PLAN 4 (Milestone 3)**: viết DDL cho dimension, fact và bridge (`dw/sql/30_dw`), sinh `dim_date`, dựng cây danh mục, từ điển dữ liệu, sơ đồ Galaxy schema.

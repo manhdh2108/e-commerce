@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# PLAN 7.3 bước 6: tạm dừng mock khi đo (đóng băng worker bằng SIGSTOP — engine không có watchdog heartbeat,
-# job vẫn RUNNING và chạy tiếp từ đúng chỗ khi SIGCONT), đo, rồi cho mock chạy lại (kể cả khi bench lỗi).
+# Đo hiệu năng: tạm dừng worker mock (SIGSTOP), chạy bench, rồi cho mock chạy tiếp (kể cả khi bench lỗi).
 #   bash bench/run.sh            # setup + run
 #   bash bench/run.sh run        # chỉ đo lại (dữ liệu bench đã có)
 cd "$(dirname "$0")/.." || exit 1

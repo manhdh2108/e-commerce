@@ -7,8 +7,7 @@
 CREATE OR REPLACE VIEW mart.v_consistency_check AS
 WITH chk (thu_tu, nhom, kiem_tra, gia_tri, ky_vong) AS (
   -- A. Khóa ngoại: không có dòng fact trỏ tới dimension không tồn tại
-  -- Mỗi dimension một anti-join riêng rồi cộng lại. KHÔNG gộp thành "NOT EXISTS … OR NOT EXISTS …": planner sẽ chạy
-  -- từng dòng với subplan (đo được 37,8 giây cho 3.419 dòng, so với vài chục mili giây khi tách riêng).
+  -- Mỗi dimension một anti-join riêng rồi cộng lại; gộp bằng OR khiến planner chạy subplan từng dòng (rất chậm).
   SELECT 10, 'A. Khóa ngoại', 'fact_order_item: số lượt khóa ngoại mồ côi (9 dimension, cộng lại)',
          (SELECT count(*) FROM dw.fact_order_item f LEFT JOIN dw.dim_product x ON x.product_key = f.product_key WHERE x.product_key IS NULL)
        + (SELECT count(*) FROM dw.fact_order_item f LEFT JOIN dw.dim_customer x ON x.customer_key = f.customer_key WHERE x.customer_key IS NULL)
@@ -19,7 +18,7 @@ WITH chk (thu_tu, nhom, kiem_tra, gia_tri, ky_vong) AS (
        + (SELECT count(*) FROM dw.fact_order_item f LEFT JOIN dw.dim_campaign x ON x.campaign_key = f.campaign_key WHERE x.campaign_key IS NULL)
        + (SELECT count(*) FROM dw.fact_order_item f LEFT JOIN dw.dim_promotion_group x ON x.promotion_group_key = f.promotion_group_key WHERE x.promotion_group_key IS NULL)
        + (SELECT count(*) FROM dw.fact_order_item f LEFT JOIN dw.dim_date x ON x.date_key = f.date_key WHERE x.date_key IS NULL), 0::numeric
-  -- Tồn kho (566 nghìn dòng): đếm khóa NGOẠI PHÂN BIỆT không có trong dimension (nhanh hơn kiểm từng dòng ~6 lần)
+  -- Tồn kho (~566 nghìn dòng): đếm khóa ngoại phân biệt không có trong dimension (nhanh hơn kiểm từng dòng)
   UNION ALL SELECT 11, 'A. Khóa ngoại', 'fact_inventory_snapshot: số khóa (sản phẩm, kho, ngày) không có trong dimension',
          (SELECT count(*) FROM (SELECT DISTINCT product_key AS k FROM dw.fact_inventory_snapshot) a
            WHERE NOT EXISTS (SELECT 1 FROM dw.dim_product d WHERE d.product_key = a.k))
@@ -30,8 +29,8 @@ WITH chk (thu_tu, nhom, kiem_tra, gia_tri, ky_vong) AS (
   -- B. Mức hạt: mỗi dòng fact là một grain duy nhất
   UNION ALL SELECT 20, 'B. Mức hạt', 'fact_order_item: số dòng − số (đơn, dòng hàng) duy nhất',
          (SELECT count(*) - count(DISTINCT (source_system, order_id, line_number)) FROM dw.fact_order_item)::numeric, 0
-  -- Khóa chính (ngày, product_key, kho) đã đảm bảo duy nhất ở mức phiên bản; chỉ sản phẩm có ≥ 2 phiên bản SCD2 mới có thể
-  -- trùng ở mức sản phẩm nghiệp vụ, nên chỉ cần kiểm nhóm đó (nhanh hơn kiểm toàn bảng ~3 lần, cùng ý nghĩa).
+  -- Khóa chính đã duy nhất ở mức phiên bản; chỉ sản phẩm có ≥ 2 phiên bản SCD2 mới có thể trùng ở mức sản phẩm,
+  -- nên chỉ cần kiểm nhóm đó.
   UNION ALL SELECT 21, 'B. Mức hạt', 'fact_inventory_snapshot: số nhóm (ngày, sản phẩm nghiệp vụ, kho) có hơn 1 dòng',
          (SELECT count(*) FROM (SELECT 1 FROM dw.fact_inventory_snapshot f JOIN dw.dim_product p USING (product_key)
                                 WHERE p.product_id IN (SELECT product_id FROM dw.dim_product GROUP BY 1 HAVING count(*) > 1)

@@ -21,7 +21,7 @@ Ký hiệu trạng thái dữ liệu: ✅ đã đủ · ⚙️ cần bật hành
 | Crawler Tiki | SQLite `data/tiki_crawl.db` (đọc bản `data/tiki_crawl_share.db`) | 3.532 sản phẩm; `product_raw.primary_category_path` có cây danh mục sâu 4–8 cấp |
 | Điều khiển mock | `mock_control`, API `http://127.0.0.1:8765/api/overview` | `last_day` = ngày cuối đã hoàn tất — dùng làm watermark |
 
-Sinh dữ liệu chạy nền bằng [scripts/mock_runner/start_all.sh](../../../scripts/mock_runner/start_all.sh), ~15 phút/ngày mô phỏng.
+Sinh dữ liệu chạy nền bằng [scripts/mock_runner/start_all.sh](../scripts/mock_runner/start_all.sh), ~15 phút/ngày mô phỏng.
 
 ### 0.2. Những điểm dữ liệu đã kiểm chứng
 
@@ -53,7 +53,7 @@ Theo lịch học (hôm nay 07/11/2026): **10/11** nộp 5.1 (kiểm thử & t�
 
 ### 1.0. Việc làm ở phía nguồn — ✅ đã làm 07/11/2026
 
-Chi tiết thực hiện: [docs/implementation/01_buoc-1.0_cau-hinh-mock-scd.md](../../implementation/01_buoc-1.0_cau-hinh-mock-scd.md).
+Chi tiết thực hiện: [docs/implementation/01_buoc-1.0_cau-hinh-mock-scd.md](implementation/01_buoc-1.0_cau-hinh-mock-scd.md).
 
 Phiên bản cấu hình mới `dw-scd-2026.json` (sinh bằng `scripts/mock_runner/make_dw_scd_config.py`, không đổi code engine) áp dụng từ **30/01/2026**:
 
@@ -73,7 +73,7 @@ Không bật (đã kiểm tra code engine): `CUS-01`, `SEL-04` (để trống t�
 
 ### 1.1. Cơ sở dữ liệu kho — ✅ đã làm 07/11/2026
 
-Chi tiết: [docs/implementation/02_buoc-1.1_khoi-tao-dwh.md](../../implementation/02_buoc-1.1_khoi-tao-dwh.md); SQL: [dw/sql/00_init/](../../../dw/sql/00_init/).
+Chi tiết: [docs/implementation/02_buoc-1.1_khoi-tao-dwh.md](implementation/02_buoc-1.1_khoi-tao-dwh.md); SQL: [dw/sql/00_init/](../dw/sql/00_init/).
 
 - Tạo database riêng **`dwh`** trong cùng container Postgres (không dùng `mock_oltp`/`mock_control`).
 - Tạo role **`dw_reader`** chỉ có `SELECT` trên `mock_oltp` cho ETL; role **`dw_analyst`** chỉ đọc `dw`, `mart` (người dùng phân tích, Bảng 3).
@@ -119,7 +119,7 @@ Công nghệ: Python 3.12, `psycopg`/SQLAlchemy, SQL thuần cho biến đổi; 
 
 ## 2. Milestone 1 — Khảo sát nguồn, chủ đề, quy tắc tích hợp
 
-> ✅ Đã làm 07/11/2026. Sản phẩm M1 (bản chính thức, có số liệu đo): [M1_KHAO_SAT_NGUON_CHU_DE_TICH_HOP.md](M1_KHAO_SAT_NGUON_CHU_DE_TICH_HOP.md). Ghi chép: [docs/implementation/03_buoc-2_m1-khao-sat-nguon.md](../../implementation/03_buoc-2_m1-khao-sat-nguon.md). Phần dưới là kế hoạch gốc, đã sửa IR-04 và bổ sung IR-08..10 theo kết quả đo.
+> ✅ Đã làm 07/11/2026. Sản phẩm M1 (bản chính thức, có số liệu đo): [M1_KHAO_SAT_NGUON_CHU_DE_TICH_HOP.md](M1_KHAO_SAT_NGUON_CHU_DE_TICH_HOP.md). Ghi chép: [docs/implementation/03_buoc-2_m1-khao-sat-nguon.md](implementation/03_buoc-2_m1-khao-sat-nguon.md). Phần dưới là kế hoạch gốc, đã sửa IR-04 và bổ sung IR-08..10 theo kết quả đo.
 
 ### 2.1. Bản đồ hệ thống nguồn (Sub-milestone 1.1)
 
@@ -175,7 +175,7 @@ Khách hàng là chủ đề dùng chung của 1 và 4.
 
 ## 3. Milestone 2 — Mức hạt và tháp phân tầng
 
-> ✅ Đã làm 07/11/2026. Sản phẩm: [M2_GRAIN_PHAN_TANG.md](M2_GRAIN_PHAN_TANG.md) (grain đã kiểm chứng duy nhất; snapshot tồn kho **thưa** 86%; độ trễ hoàn tất 2–6 ngày). Ghi chép: [04_buoc-3_m2-grain-phan-tang.md](../../implementation/04_buoc-3_m2-grain-phan-tang.md).
+> ✅ Đã làm 07/11/2026. Sản phẩm: [M2_GRAIN_PHAN_TANG.md](M2_GRAIN_PHAN_TANG.md) (grain đã kiểm chứng duy nhất; snapshot tồn kho **thưa** 86%; độ trễ hoàn tất 2–6 ngày). Ghi chép: [04_buoc-3_m2-grain-phan-tang.md](implementation/04_buoc-3_m2-grain-phan-tang.md).
 
 ### 3.1. Mức hạt atomic
 
@@ -213,7 +213,7 @@ Quy tắc tổng hợp: chỉ cộng measure additive; tồn kho lấy cuối k�
 
 ## 4. Milestone 3 — Mô hình chiều, Star/Galaxy Schema, từ điển dữ liệu
 
-> ✅ Đã làm 07/11/2026 — cấu trúc đã tạo trong `dwh.dw`. Sản phẩm: [M3_THIET_KE_VAT_LY_STAR_SCHEMA.md](M3_THIET_KE_VAT_LY_STAR_SCHEMA.md), [M3_TU_DIEN_DU_LIEU.md](M3_TU_DIEN_DU_LIEU.md). Ghi chép: [05_buoc-4_m3-thiet-ke-vat-ly.md](../../implementation/05_buoc-4_m3-thiet-ke-vat-ly.md). Thay đổi so với bản nháp: bridge bỏ `allocated_discount` (D4); PK fact = khóa nghiệp vụ + `date_key` (D2).
+> ✅ Đã làm 07/11/2026 — cấu trúc đã tạo trong `dwh.dw`. Sản phẩm: [M3_THIET_KE_VAT_LY_STAR_SCHEMA.md](M3_THIET_KE_VAT_LY_STAR_SCHEMA.md), [M3_TU_DIEN_DU_LIEU.md](M3_TU_DIEN_DU_LIEU.md). Ghi chép: [05_buoc-4_m3-thiet-ke-vat-ly.md](implementation/05_buoc-4_m3-thiet-ke-vat-ly.md). Thay đổi so với bản nháp: bridge bỏ `allocated_discount` (D4); PK fact = khóa nghiệp vụ + `date_key` (D2).
 
 ### 4.1. Quy trình trọng tâm (Sub-milestone 3.1)
 
@@ -311,7 +311,7 @@ Quy tắc tra phiên bản dimension cho fact: `valid_from ≤ thời điểm ph
 
 ### 4.5. Giả định giá vốn (G1)
 
-`unit_cost_est = round_1000(price × cost_ratio(nhóm danh mục))`, với `cost_ratio` lấy từ bảng nhóm danh mục trong [DATA_GENERATION_RULES.md](../oltp/DATA_GENERATION_RULES.md) (R-PRD-05). Lưu ở `stg.product_cost_assumption` có `valid_from` để theo SCD2 cùng giá. Mọi báo cáo dùng `inventory_value_est` ghi chú "giá trị ước tính theo giả định giá vốn".
+`unit_cost_est = round_1000(price × cost_ratio(nhóm danh mục))`, với `cost_ratio` lấy từ bảng nhóm danh mục trong [DATA_GENERATION_RULES.md](DATA_GENERATION_RULES.md) (R-PRD-05). Lưu ở `stg.product_cost_assumption` có `valid_from` để theo SCD2 cùng giá. Mọi báo cáo dùng `inventory_value_est` ghi chú "giá trị ước tính theo giả định giá vốn".
 
 ### 4.6. Cây danh mục (G5)
 
@@ -478,7 +478,7 @@ Toàn bộ B3–B4 chạy trong một transaction; lỗi → rollback, `mart` gi
 
 ### 5.2. Extract (B1)
 
-> ✅ Đã làm 07/11/2026 — [dw/etl/extract.py](../../../dw/etl/extract.py); ghi chép [06_buoc-5.2_extract.md](../../implementation/06_buoc-5.2_extract.md). Đọc mọi bảng trong 1 snapshot `REPEATABLE READ READ ONLY`; `raw` bất biến bằng trigger; nạp lại cùng mốc cho checksum trùng 19/19 bảng.
+> ✅ Đã làm 07/11/2026 — [dw/etl/extract.py](../dw/etl/extract.py); ghi chép [06_buoc-5.2_extract.md](implementation/06_buoc-5.2_extract.md). Đọc mọi bảng trong 1 snapshot `REPEATABLE READ READ ONLY`; `raw` bất biến bằng trigger; nạp lại cùng mốc cho checksum trùng 19/19 bảng.
 
 - Watermark = `last_day` đã hoàn tất của mock (đọc API `/api/overview`); **không** đọc ngày đang chạy.
 - Bảng giao dịch: lấy theo cửa sổ thời gian (`created_at`, `updated_at`, `completed_at`, `balance_date`, `log_date`) trong `(watermark_from, watermark_to]`.
@@ -489,7 +489,7 @@ Toàn bộ B3–B4 chạy trong một transaction; lỗi → rollback, `mart` gi
 
 ### 5.3. Transform (B2): `raw` → `stg`, kiểm tra và cách ly
 
-> ✅ Đã làm 07/11/2026 — [dw/etl/transform.py](../../../dw/etl/transform.py), [dw/sql/20_stg/201_stg.sql](../../../dw/sql/20_stg/201_stg.sql), ánh xạ [dw/etl/mappings/](../../../dw/etl/mappings/); ghi chép [07_buoc-5.3_transform.md](../../implementation/07_buoc-5.3_transform.md). Điều chỉnh khi làm: DQ-06 (ngoài cửa sổ) xử lý bằng **hoãn sang batch sau** thay vì cách ly; thêm DQ-21, DQ-22; thêm measure `qty_returned`; Extract trích thêm đơn có payment đến muộn.
+> ✅ Đã làm 07/11/2026 — [dw/etl/transform.py](../dw/etl/transform.py), [dw/sql/20_stg/201_stg.sql](../dw/sql/20_stg/201_stg.sql), ánh xạ [dw/etl/mappings/](../dw/etl/mappings/); ghi chép [07_buoc-5.3_transform.md](implementation/07_buoc-5.3_transform.md). Điều chỉnh khi làm: DQ-06 (ngoài cửa sổ) xử lý bằng **hoãn sang batch sau** thay vì cách ly; thêm DQ-21, DQ-22; thêm measure `qty_returned`; Extract trích thêm đơn có payment đến muộn.
 
 Transform chạy **sau** Extract của cùng `batch_id`, đọc **chỉ** `raw.*` của batch đó (không đọc lại OLTP), ghi `stg.*`, `audit.quarantine`, `audit.dq_result`. Toàn bộ là SQL set-based (một câu `INSERT … SELECT` cho mỗi bước), Python chỉ điều phối và ghi audit. Mỗi bảng `stg` có cột kỹ thuật: `batch_id`, `source_system` (`mock_oltp` | `tiki_crawl`), `source_pk`, `row_hash`, `dq_status` (`VALID` | `WARN`), `transformed_at`.
 
@@ -902,7 +902,7 @@ Mỗi vòng thêm 1 quy trình, tái dùng dimension chung, không phá fact cũ
 
 | Ngày | Việc | Sản phẩm | Người phụ trách (gợi ý) |
 |---|---|---|---|
-| **07/11 (tối)** | ✅ Bước 1.0: phiên bản cấu hình mock có SCD + QC đa kênh | Config + [ghi chép triển khai](../../implementation/) | — |
+| **07/11 (tối)** | ✅ Bước 1.0: phiên bản cấu hình mock có SCD + QC đa kênh | Config + [ghi chép triển khai](implementation/) | — |
 | **08/11** | M1: bản đồ nguồn, chủ đề, IR-01..07, quy tắc lưu vết. Tạo `dwh`, role, schema | Tài liệu M1, `sql/00_init` | Cả nhóm |
 | **08/11** | M2: chốt grain, tháp phân tầng | Tài liệu M2 | 1 người |
 | **09/11** | M3: DDL dimension/fact/bridge, `dim_date`, cây danh mục, từ điển khung | `sql/30_dw`, sơ đồ Galaxy | 2 người |

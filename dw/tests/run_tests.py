@@ -1,12 +1,11 @@
-"""Bộ kiểm thử tổng hợp T1–T7 (PLAN mục 8) — chạy MỘT lệnh, in bảng PASS/FAIL, thoát mã ≠ 0 nếu có FAIL.
+"""Bộ kiểm thử T1–T7: chạy một lệnh, in bảng PASS/FAIL, thoát mã ≠ 0 nếu có FAIL.
 
-    cd <repo> && .venv/bin/python -m dw.tests.run_tests            # đầy đủ (~5 phút, gồm nạp lại batch T3, dashboard)
-    cd <repo> && .venv/bin/python -m dw.tests.run_tests --quick    # bỏ T3 (nạp lại batch) và kiểm thử dashboard (~20 s)
-    cd <repo> && .venv/bin/python -m dw.tests.run_tests --only T4,T6
+    .venv/bin/python -m dw.tests.run_tests            # đầy đủ (~5 phút)
+    .venv/bin/python -m dw.tests.run_tests --quick    # bỏ T3 và kiểm thử dashboard (~20 giây)
+    .venv/bin/python -m dw.tests.run_tests --only T4,T6
 
-Tổng hợp lại các bộ kiểm thử đã có (test_scd_load.py, test_mart.sql, measure_*.sql, dashboard/test_app.py)
-và bổ sung các kiểm thử còn thiếu theo bảng T1–T7 của PLAN. Chỉ T3 ghi vào kho (nạp lại batch SUCCESS mới nhất —
-idempotent, đúng điều T3 cần chứng minh); mọi kiểm thử khác chỉ đọc.
+Gom các kiểm thử sẵn có (test_scd_load.py, test_mart.sql, measure_*.sql, dashboard/test_app.py) và bổ sung phần còn thiếu.
+Chỉ T3 ghi vào kho (nạp lại batch SUCCESS mới nhất để chứng minh idempotent); các kiểm thử khác chỉ đọc.
 """
 import argparse
 import contextlib
@@ -184,7 +183,7 @@ def t3(c, a):
     ok = one(c, "SELECT count(*) = count(*) FILTER (WHERE passed) FROM audit.reconciliation WHERE batch_id = %s", (last,))[0]
     rec("T3.2", f"Sau 2 lần nạp lại: batch {last} vẫn SUCCESS và mọi đối soát đạt", st == "SUCCESS" and ok, f"status={st}, đối soát đạt={ok}")
 
-    # giả lập lỗi giữa batch: dimension + fact đã nạp xong, lỗi ở fact cuối → rollback toàn bộ, mart không refresh
+    # giả lập lỗi giữa batch: lỗi ở fact cuối → rollback toàn bộ, mart không refresh
     from dw.etl import load as L
     before, mstate = fingerprint(c, a), mart_state(a)
     orig = L.load_ad_spend
@@ -230,7 +229,7 @@ def t4(c, quick):
     bad = one(c, """SELECT count(*) FROM dw.fact_inventory_snapshot f JOIN dw.dim_product d USING (product_key)
                     WHERE NOT (to_date(f.date_key::text, 'YYYYMMDD') >= d.valid_from AND to_date(f.date_key::text, 'YYYYMMDD') < d.valid_to)""")[0]
     rec("T4.2", "Mọi dòng fact_inventory_snapshot gắn product_key đúng phiên bản tại ngày snapshot", bad == 0, f"{bad} dòng sai phiên bản")
-    # ca cụ thể: seller đã đổi hạng (MGR-01) và có fact ở cả hai phiên bản
+    # ca cụ thể: seller đã đổi hạng và có fact ở cả hai phiên bản
     cases = rows(c, """WITH x AS (SELECT s.seller_id, s.seller_key, s.tier, s.valid_from, s.valid_to, min(f.date_key) dmin, max(f.date_key) dmax, count(*) n
                           FROM dw.fact_order_item f JOIN dw.dim_seller s USING (seller_key)
                           WHERE s.seller_id IN (SELECT seller_id FROM dw.dim_seller GROUP BY 1 HAVING count(DISTINCT tier) > 1)
@@ -336,14 +335,14 @@ def t5(c, a, quick):
 
 
 def csv_vs_table():
-    """T5.9 — chặn st.dataframe / st.download_button, so từng cặp (bảng hiển thị, file CSV)."""
+    """T5.9: chặn st.dataframe / st.download_button, so từng cặp bảng hiển thị và file CSV."""
     import logging
 
     import pandas as pd
     import streamlit as st
     from streamlit.testing.v1 import AppTest
-    sys.path.insert(0, str(ROOT / "dashboard"))   # AppTest không tự thêm thư mục của app.py như `streamlit run`
-    logging.disable(logging.WARNING)   # tắt cảnh báo "missing ScriptRunContext" của chế độ bare (khôi phục ở finally)
+    sys.path.insert(0, str(ROOT / "dashboard"))   # AppTest không tự thêm thư mục của app.py vào sys.path
+    logging.disable(logging.WARNING)   # tắt cảnh báo 'missing ScriptRunContext' (bật lại ở finally)
     shown, pairs, orig_df, orig_dl = [], [], st.dataframe, st.download_button
 
     def df_spy(data=None, *a, **k):
@@ -414,7 +413,7 @@ def t7(c):
     miss = [k for k in need if k.lower() not in txt.lower()]
     rec("T7.1", "README.md nêu seed, phiên bản cấu hình mock, settings, lệnh chạy mock, lệnh ETL, kiểm thử, log batch", bool(txt) and not miss, f"thiếu: {miss}" if miss else f"đủ {len(need)} mục")
     paths = sorted({p for p in re.findall(r"`([\w./-]+\.(?:py|sh|sql|md|json))`", txt)})
-    # tên tệp trần (không có thư mục, ví dụ trong bảng cấu trúc) được tìm theo tên trong các thư mục mã nguồn và tài liệu
+    # tên file không kèm thư mục thì tìm theo tên trong các thư mục mã nguồn và tài liệu
     code_dirs = [ROOT / d for d in ("dw", "scripts", "dashboard", "bench", "docs")]
     gone = [p for p in paths if not (ROOT / p).exists() and not ("/" not in p and any(next(d.rglob(p), None) for d in code_dirs if d.exists()))]
     rec("T7.2", "Mọi đường dẫn tệp nêu trong README đều tồn tại", bool(paths) and not gone, f"{len(paths)} đường dẫn" + (f"; không thấy: {gone}" if gone else ""))

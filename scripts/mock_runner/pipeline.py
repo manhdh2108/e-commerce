@@ -1,17 +1,17 @@
-"""Resumable end-to-end driver: setup -> sync -> bootstrap -> import -> run chunks to END.
+"""Chạy mô phỏng tự nối tiếp: setup → sync → bootstrap → import → chạy từng đoạn đến END.
 
-Runs inside WSL with the project venv. Safe to re-run: every step checks current state.
+Chạy trong WSL bằng .venv của repo. Chạy lại an toàn: mỗi bước kiểm tra trạng thái hiện tại.
 """
 import datetime as dt, json, sys, time, uuid, pathlib
 import requests
 
 B = "http://127.0.0.1:8765"
-REPO = pathlib.Path("/mnt/d/PTIT/KÌ 1 năm 4/DATA WAREHOUSE/e-commerce")
+REPO = pathlib.Path(__file__).resolve().parents[2]
 EX = REPO / "docs/mock-design/examples"
 SRC = str(REPO / "data/tiki_crawl_share.db")
 SETTINGS, END, LIMIT = "medium-ecommerce.json", "2026-12-31", 95000
-# Scenario schedule: (first simulated day, scenario file). A chunk never crosses a switch day.
-# 2026-01-25: DW plan step 1.0 (docs/implementation/01_buoc-1.0_cau-hinh-mock-scd.md).
+# Lịch kịch bản: (ngày mô phỏng đầu tiên, file kịch bản). Một đoạn chạy không vượt qua ngày chuyển.
+# Từ 25/01/2026 dùng kịch bản có thay đổi dimension (docs/implementation/01_buoc-1.0_cau-hinh-mock-scd.md).
 SCHEDULE = [("2026-01-01", "dw-lite-2026.json"), ("2026-01-25", "dw-scd-2026.json")]
 
 
@@ -20,7 +20,7 @@ def log(*a):
 
 
 def call(method, path, body=None):
-    # Up to ~1 hour of retries: the API can be briefly unreachable after the PC wakes up.
+    # Thử lại tối đa ~1 giờ: API có thể tạm mất kết nối khi máy vừa thức dậy.
     for attempt in range(720):
         try:
             r = requests.request(method, B + path, json=body, timeout=600)
@@ -35,9 +35,8 @@ def call(method, path, body=None):
 
 
 def wait_job(jid, label, max_retries=30):
-    """Wait for a job; auto-resume PAUSED, and FAILED/INTERRUPTED (e.g. DB connection
-    dropped after the PC slept). The engine resumes from its receipts, so no action
-    is applied twice."""
+    """Chờ job xong; tự resume khi PAUSED hoặc FAILED/INTERRUPTED (ví dụ mất kết nối DB khi máy ngủ).
+    Engine chạy tiếp từ biên nhận nên không hành động nào bị lặp."""
     last, retries = None, 0
     while True:
         j = call("GET", f"/api/job/{jid}")
@@ -65,7 +64,7 @@ def new_job(kind, payload):
 
 
 ov = call("GET", "/api/overview")
-# Finish anything left over from an interrupted session.
+# Hoàn tất phần còn dở từ lần chạy bị ngắt.
 for j in ov["jobs"]:
     if j["status"] in ("QUEUED", "RUNNING", "PAUSING", "PAUSED"):
         r = wait_job(j["id"], "leftover-" + j["kind"])
@@ -82,7 +81,7 @@ if not call("GET", "/api/entity-profile").get("actors"):
     call("PUT", "/api/business-policy", pv["business_policy"])
     log("settings saved")
 def grant_dw_reader():
-    """Quyền CHỈ ĐỌC cho ETL kho (dw/sql/00_init/002_source_grants.sql) — mất khi mock_oltp bị tạo lại."""
+    """Cấp lại quyền chỉ đọc cho ETL (mất khi mock_oltp bị tạo lại)."""
     try:
         import psycopg
         sql = (REPO / "dw/sql/00_init/002_source_grants.sql").read_text(encoding="utf-8")
@@ -102,8 +101,8 @@ ov = call("GET", "/api/overview")
 if not ov["counts"].get("customers"):
     new_job("bootstrap", {"customers": 10000, "stock": 0})
 def version_for(day):
-    """Saved config version for the scenario active on `day`, importing it if missing.
-    Returns (version, last day this scenario applies)."""
+    """Phiên bản cấu hình của kịch bản áp dụng cho `day` (nhập nếu chưa có).
+    Trả về (phiên bản, ngày cuối áp dụng kịch bản)."""
     idx = max(i for i, (start, _) in enumerate(SCHEDULE) if start <= day)
     text = (EX / "scenarios" / SCHEDULE[idx][1]).read_text(encoding="utf-8")
     name = json.loads(text)["name"]

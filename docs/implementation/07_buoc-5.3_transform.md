@@ -21,7 +21,7 @@ Biến dữ liệu nguyên trạng của một batch (`raw`) thành dữ liệu 
 
 - Batch 1 (`EXTRACTED`, 01/01–13/01/2026): 253.303 dòng `raw` cần xử lý.
 - Thiết kế PLAN 5.3, các bảng `stg` theo PLAN 5.3.3.
-- R-PRD-05 (bảng tỷ lệ giá vốn 5.6) và mô hình 34 tỉnh (R-ADR-01) trong [DATA_GENERATION_RULES.md](../data-model/oltp/DATA_GENERATION_RULES.md).
+- R-PRD-05 (bảng tỷ lệ giá vốn 5.6) và mô hình 34 tỉnh (R-ADR-01) trong [DATA_GENERATION_RULES.md](../DATA_GENERATION_RULES.md).
 
 ## 3. Phân tích trước khi làm
 

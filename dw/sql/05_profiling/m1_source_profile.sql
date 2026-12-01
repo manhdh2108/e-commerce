@@ -1,4 +1,4 @@
--- PLAN 2 / Milestone 1 — Profiling nguồn OLTP làm bằng chứng cho bản đồ nguồn và quy tắc tích hợp.
+-- Khảo sát nguồn OLTP (Milestone 1): số liệu làm bằng chứng cho bản đồ nguồn và quy tắc tích hợp.
 -- Chạy bằng role CHỈ ĐỌC:  psql -U dw_reader -d mock_oltp -f m1_source_profile.sql
 \pset footer off
 \pset null '∅'

@@ -1,4 +1,4 @@
--- Kiểm thử mart (PLAN 8 — T5 phần dữ liệu): mỗi MV/view = truy vấn độc lập trên fact atomic.
+-- Kiểm thử mart: mỗi MV/view phải bằng truy vấn độc lập trên fact atomic.
 --   docker exec -i scripts-mock-postgres-1 psql -U dw_analyst -d dwh -f - < dw/tests/test_mart.sql
 -- Mỗi dòng: kiểm tra | giá trị mart | giá trị độc lập | đạt
 \pset footer off
@@ -14,9 +14,8 @@ WITH t(check_name, mart_value, independent_value) AS (
          USING (month_key, channel_key) WHERE m.order_count_na <> x.n), 0
   UNION ALL SELECT 'MV seller tier: Σ net', (SELECT sum(net_revenue) FROM mart.mv_sales_month_seller_tier), (SELECT sum(net_revenue) FROM dw.fact_order_item)
   UNION ALL SELECT 'MV tỉnh khách: Σ net', (SELECT sum(net_revenue) FROM mart.mv_sales_month_customer_region), (SELECT sum(net_revenue) FROM dw.fact_order_item)
-  -- Độc lập: lấy dòng snapshot CUỐI của từng (tháng, sản phẩm NGHIỆP VỤ, kho). Phải gom theo product_id chứ không theo
-  -- product_key: sản phẩm đổi phiên bản SCD2 giữa tháng có nhiều product_key, mỗi phiên bản có "ngày cuối" riêng
-  -- (lỗi của bản kiểm thử cũ, lộ ra khi có dữ liệu SCD thật từ 25/01 — xem docs/implementation/11_buoc-8_kiem-thu.md).
+  -- Độc lập: lấy snapshot cuối của từng (tháng, sản phẩm nghiệp vụ, kho). Gom theo product_id, không theo
+  -- product_key, vì sản phẩm đổi phiên bản SCD2 giữa tháng có nhiều product_key.
   UNION ALL SELECT 'MV tồn kho: Σ tồn cuối tháng (ngày snapshot cuối)', (SELECT sum(end_on_hand) FROM mart.mv_inventory_month_product),
         (SELECT sum(x.quantity_on_hand) FROM (SELECT DISTINCT ON (d.month_key, p.product_id, f.warehouse_key) f.quantity_on_hand
             FROM dw.fact_inventory_snapshot f JOIN dw.dim_date d USING (date_key) JOIN dw.dim_product p USING (product_key)
@@ -38,8 +37,7 @@ WITH t(check_name, mart_value, independent_value) AS (
   UNION ALL SELECT 'KPI tháng: số khách mua = distinct customer_id', (SELECT sum(buyers) FROM mart.v_kpi_period WHERE period_level = 'Tháng'),
         (SELECT sum(n) FROM (SELECT count(DISTINCT c.customer_id) n FROM dw.fact_order_item f JOIN dw.dim_date d USING (date_key)
                              JOIN dw.dim_customer c USING (customer_key) WHERE f.customer_key > 0 GROUP BY d.month_key) x)
-  -- Thông tin, không phải lỗi: payment đến muộn (đơn hoàn tất cuối ngày, giao dịch ghi sang ngày sau) → khóa 0 tạm thời,
-  -- được cập nhật ở batch sau (PLAN 5.5 bước 5). Dòng này luôn ra INFO.
+  -- Thông tin, không phải lỗi: payment đến muộn → khóa 0 tạm thời, được cập nhật ở batch sau. Luôn ra INFO.
   UNION ALL SELECT 'Khóa 0 trên fact (thông tin)', (SELECT sum(unknown_0) FROM mart.v_unknown_keys), (SELECT sum(unknown_0) FROM mart.v_unknown_keys)
   UNION ALL SELECT 'Mart không cũ (batch refresh = batch SUCCESS mới nhất)', (SELECT CASE WHEN mart_stale THEN 1 ELSE 0 END FROM mart.v_data_freshness), 0
 )

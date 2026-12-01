@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Start Mock Studio serve + worker and the resumable year pipeline, detached from the terminal.
-# Run inside WSL:  bash scripts/mock_runner/start_all.sh
-# Logs: data/logs/mock_{serve,worker,pipeline}.log . Safe to re-run: resumes from the last finished day.
+# Chạy nền Mock Studio (serve + worker) và pipeline cả năm, tách khỏi terminal.
+# Chạy trong WSL:  bash scripts/mock_runner/start_all.sh
+# Log: data/logs/mock_{serve,worker,pipeline}.log. Chạy lại an toàn: tiếp tục từ ngày đã xong.
 cd "$(dirname "$0")/../.." || exit 1
 mkdir -p data/logs
 PY=.venv/bin/python

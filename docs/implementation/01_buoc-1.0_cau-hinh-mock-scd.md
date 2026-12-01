@@ -43,7 +43,7 @@ Ràng buộc: **không sửa code engine**. Engine kiểm tra fingerprint code; 
 
 Hai phát hiện quan trọng:
 1. **Ngân sách cũ (3.000.000đ trong 31 ngày) cạn sau khoảng 10 ngày**, vì chi trung bình ~316.000đ/ngày. Tháng 1 vì thế chỉ có ~10 ngày có chi phí quảng cáo. Ngân sách mới là 12.000.000đ cho 31 ngày.
-2. **Mã kênh thật của engine là `WEB`/`APP`/`LIVESTREAM`**, không phải `MOBILE_APP`/`LIVE` như [OLTP_SCHEMA.md §10](../data-model/oltp/OLTP_SCHEMA.md). Quy tắc IR-03 trong PLAN đã được sửa để nhận cả hai bộ mã.
+2. **Mã kênh thật của engine là `WEB`/`APP`/`LIVESTREAM`**, không phải `MOBILE_APP`/`LIVE` như [OLTP_SCHEMA.md §10](../OLTP_SCHEMA.md). Quy tắc IR-03 trong PLAN đã được sửa để nhận cả hai bộ mã.
 
 Nhóm actor đúng vai trò (lấy theo `roles` trong hồ sơ thực thể):
 

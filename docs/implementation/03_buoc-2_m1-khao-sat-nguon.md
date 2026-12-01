@@ -6,7 +6,7 @@
 | Trạng thái | ✅ Xong |
 | Liên quan PLAN | Mục 2.1–2.4 |
 | Liên quan lộ trình | Milestone 1 (Sub 1.1, 1.2, 1.3), Inmon chương 1–2 |
-| Sản phẩm | [M1_KHAO_SAT_NGUON_CHU_DE_TICH_HOP.md](../data-model/warehouse/M1_KHAO_SAT_NGUON_CHU_DE_TICH_HOP.md) |
+| Sản phẩm | [M1_KHAO_SAT_NGUON_CHU_DE_TICH_HOP.md](../M1_KHAO_SAT_NGUON_CHU_DE_TICH_HOP.md) |
 
 ## 1. Mục tiêu
 
@@ -23,7 +23,7 @@ Hoàn thành 3 output của Milestone 1. Tất cả phải dựa trên **dữ li
 
 ## 3. Phân tích trước khi làm
 
-Bản nháp quy tắc trong PLAN được viết từ tài liệu ([OLTP_SCHEMA.md](../data-model/oltp/OLTP_SCHEMA.md), CLAUDE.md). Mỗi quy tắc cần được xác nhận hoặc bác bỏ bằng một câu SQL. Riêng câu hỏi danh mục cần đối chiếu chéo OLTP với SQLite crawler, nên viết thêm một đoạn Python.
+Bản nháp quy tắc trong PLAN được viết từ tài liệu ([OLTP_SCHEMA.md](../OLTP_SCHEMA.md), CLAUDE.md). Mỗi quy tắc cần được xác nhận hoặc bác bỏ bằng một câu SQL. Riêng câu hỏi danh mục cần đối chiếu chéo OLTP với SQLite crawler, nên viết thêm một đoạn Python.
 
 ## 4. Cách thực hiện
 
@@ -116,6 +116,6 @@ truncated depth dist [(2,113), (3,1576), (4,1843)] nodes 77 edges 72 multi-paren
 - Mới:
   - `dw/sql/05_profiling/m1_source_profile.sql`;
   - `docs/implementation/evidence/03_m1_source_profile.txt`;
-  - `docs/data-model/warehouse/M1_KHAO_SAT_NGUON_CHU_DE_TICH_HOP.md`.
+  - `docs/M1_KHAO_SAT_NGUON_CHU_DE_TICH_HOP.md`.
 - Sửa PLAN: IR-04 (danh mục), thêm IR-08..10, G5, mục 4.6 bước 1, `map_category_path`, `stg.product`.
 - Bước tiếp theo: **04 — PLAN 3 (Milestone 2)**: đặc tả grain atomic cho 3 fact (kiểm tra tính duy nhất của khóa grain trên dữ liệu thật) và tháp phân tầng Atomic → Summary.

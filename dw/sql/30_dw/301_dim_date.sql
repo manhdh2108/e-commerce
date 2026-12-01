@@ -1,4 +1,4 @@
--- PLAN 4.2 — Dim_Date, Dim_Month (tĩnh, sinh 2025-01-01 .. 2027-12-31). Chạy bằng dw_etl trên dwh.
+-- Dim_Date, Dim_Month: bảng tĩnh, sinh từ 2025-01-01 đến 2027-12-31.
 -- Idempotent: tạo nếu chưa có, nạp bằng ON CONFLICT DO NOTHING.
 
 CREATE TABLE IF NOT EXISTS dw.dim_month (

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Kiểm thử measure (PLAN 4.8.7): so fact với OLTP gốc (độc lập ETL) + quy tắc công thức trên kho.
+# Kiểm thử measure: so fact với OLTP gốc (độc lập ETL) và kiểm tra công thức trên kho.
 #   bash dw/tests/run_measure_tests.sh            # cửa sổ = watermark_to của batch SUCCESS mới nhất
 set -uo pipefail
 cd "$(dirname "$0")"

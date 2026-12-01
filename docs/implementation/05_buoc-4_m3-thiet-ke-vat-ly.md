@@ -6,7 +6,7 @@
 | Trạng thái | ✅ Xong (cấu trúc đã tạo; dữ liệu sẽ nạp ở bước ETL) |
 | Liên quan PLAN | Mục 4.1–4.8 |
 | Liên quan lộ trình | Milestone 3 (Sub 3.1, 3.2, 3.3); Kimball – Dimensional Modeling |
-| Sản phẩm | [M3_THIET_KE_VAT_LY_STAR_SCHEMA.md](../data-model/warehouse/M3_THIET_KE_VAT_LY_STAR_SCHEMA.md), [M3_TU_DIEN_DU_LIEU.md](../data-model/warehouse/M3_TU_DIEN_DU_LIEU.md) |
+| Sản phẩm | [M3_THIET_KE_VAT_LY_STAR_SCHEMA.md](../M3_THIET_KE_VAT_LY_STAR_SCHEMA.md), [M3_TU_DIEN_DU_LIEU.md](../M3_TU_DIEN_DU_LIEU.md) |
 
 ## 1. Mục tiêu
 

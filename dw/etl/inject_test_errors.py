@@ -1,16 +1,15 @@
-"""PLAN 5.3.5 — Tạo batch kiểm thử có lỗi cài sẵn để chứng minh cơ chế cách ly (G4: OLTP quá sạch).
+"""Tạo batch kiểm thử có cài lỗi để chứng minh cơ chế cách ly (dữ liệu OLTP sinh ra quá sạch).
 
-    cd <repo> && .venv/bin/python -m dw.etl.inject_test_errors --source-batch 1
+    .venv/bin/python -m dw.etl.inject_test_errors --source-batch 1
 
-- KHÔNG bao giờ ghi vào OLTP. Chỉ tạo batch mới (batch_type = TEST_ERRORS) trong raw: sao chép raw của batch
-  nguồn, các dòng bị chọn được chèn lại ở dạng lỗi (raw vẫn chỉ INSERT — bất biến).
-- Chọn dòng theo thứ tự id cố định → tái lập được.
-Ca lỗi (kỳ vọng quy tắc bắt được):
+Không ghi vào OLTP: chép raw của batch nguồn sang batch mới (TEST_ERRORS), các dòng được chọn chèn lại ở dạng lỗi.
+Chọn dòng theo id nên chạy lại cho cùng kết quả.
+Ca lỗi → quy tắc phải bắt:
   E1  5 dòng hàng quantity = -1                    → DQ-02 (và DQ-03)
   E2  3 dòng hàng net_amount lệch +1.000đ          → DQ-03
   E3  4 bản ghi chi phí QC channel_code = 'TIKTOK' → DQ-04
   E4  3 dòng tồn kho SKU không tồn tại             → DQ-04
-  E5  2 đơn Completed thiếu completed_at            → DQ-05 (mọi dòng của 2 đơn)
+  E5  2 đơn Completed thiếu completed_at            → DQ-05
   E6  5 khách bị trùng (bản sao updated_at +1 ngày) → DQ-07 (giữ bản mới nhất)
   E7  3 khách email sai định dạng                   → DQ-08 (WARN, vẫn nạp)
 """
@@ -40,7 +39,7 @@ def main(argv=None):
                            VALUES ('TEST_ERRORS', 'EXTRACTED', %s, %s, %s, 'batch kiểm thử cách ly lỗi — không phải dữ liệu nguồn')
                            RETURNING batch_id""", (wf, wt, f"copy of batch {s} + injected errors")).fetchone()[0]
 
-        # Chọn dòng sẽ bị làm lỗi (cố định theo id)
+        # chọn dòng làm lỗi (cố định theo id)
         sales = """SELECT oi.id FROM raw.order_items oi JOIN raw.orders o ON o.id = oi.order_id AND o.batch_id = oi.batch_id
                    WHERE oi.batch_id = %s AND o.order_status = 'Completed' AND oi.item_status = 'Fulfilled'
                      AND oi.discount_amount = 0 ORDER BY oi.id"""
@@ -54,7 +53,7 @@ def main(argv=None):
         e7 = [r[0] for r in cur.execute("SELECT id FROM raw.customers WHERE batch_id = %s ORDER BY id OFFSET 5 LIMIT 3", (s,)).fetchall()]
         exclude = {"order_items": e1 + e2, "orders": e5, "ad_spend_logs": e3, "customers": e7}
 
-        # 1) Sao chép raw nguyên trạng, trừ các dòng sẽ được chèn lại ở dạng lỗi
+        # 1) chép raw nguyên trạng, trừ các dòng sẽ chèn lại ở dạng lỗi
         for t in RAW_TABLES:
             cols = [r[0] for r in cur.execute("""SELECT column_name FROM information_schema.columns WHERE table_schema='raw'
                       AND table_name=%s AND column_name <> 'batch_id' ORDER BY ordinal_position""", (t,)).fetchall()]
@@ -78,7 +77,7 @@ def main(argv=None):
         n["E3"] = reinsert("ad_spend_logs", e3, {"channel_code": "'TIKTOK'"})
         n["E5"] = reinsert("orders", e5, {"completed_at": "NULL"})
         n["E7"] = reinsert("customers", e7, {"email": "'email-sai-dinh-dang'"})
-        # E6: bản sao trùng khóa (bản gốc đã được sao chép ở bước 1) với updated_at mới hơn
+        # E6: bản sao trùng khóa, updated_at mới hơn
         n["E6"] = reinsert("customers", e6, {"updated_at": "coalesce(updated_at, registration_date) + interval '1 day'"})
         # E4: 3 dòng tồn kho có SKU không tồn tại (id mới, không trùng)
         cur.execute(f"""INSERT INTO raw.inventory_daily_balance (batch_id, extracted_at, row_hash, id, balance_date, warehouse_id,

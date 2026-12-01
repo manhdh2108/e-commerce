@@ -1,4 +1,4 @@
--- Kiểm thử measure (PLAN 4.8.7) — QUY TẮC trên kho: công thức từng dòng, giá vốn đúng phiên bản, bridge,
+-- Kiểm thử measure, quy tắc trên kho: công thức từng dòng, giá vốn đúng phiên bản, bridge,
 -- tính liên tục tồn kho, semi-additive và non-additive. Các cột "vi phạm" kỳ vọng = 0.
 
 \echo == 1. Fact_Order_Item: số dòng VI PHẠM công thức (kỳ vọng 0)

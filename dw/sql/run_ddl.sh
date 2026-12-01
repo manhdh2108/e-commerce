@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tạo/cập nhật cấu trúc kho (PLAN 4 + audit). Idempotent. Chạy sau 00_init/run_init.sh.
+# Tạo/cập nhật cấu trúc kho (dw, stg, mart, audit). Idempotent. Chạy sau 00_init/run_init.sh.
 #   bash dw/sql/run_ddl.sh
 set -euo pipefail
 cd "$(dirname "$0")"

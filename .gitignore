@@ -28,3 +28,11 @@ __pycache__/
 
 # Mock platform local crawler logs and process locks
 data/mock-platform/
+
+# Log khi chạy (ETL, dashboard, bench, mock)
+data/logs/
+
+# File cục bộ, không nộp
+*.exe
+CLAUDE.md
+.claude/

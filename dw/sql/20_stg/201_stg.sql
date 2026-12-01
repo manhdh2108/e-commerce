@@ -1,8 +1,8 @@
--- PLAN 5.3 — Tầng stg: bảng ánh xạ (nạp từ dw/etl/mappings/*.csv) và dữ liệu đã chuẩn hóa theo batch.
--- stg KHÔNG bất biến: Transform xóa và ghi lại toàn bộ dòng của batch đang xử lý (chạy lại an toàn).
+-- Tầng stg: bảng ánh xạ mã (nạp từ dw/etl/mappings/*.csv) và dữ liệu đã chuẩn hóa theo batch.
+-- stg không bất biến: Transform xóa và ghi lại dữ liệu của batch đang xử lý.
 -- Mọi bảng dữ liệu có batch_id + dq_status ('VALID' | 'WARN'); dòng lỗi ERROR nằm ở audit.quarantine.
 
--- ===================== Bảng ánh xạ (IR-03, IR-08, IR-09, R-PRD-05) =====================
+-- ===================== Bảng ánh xạ mã =====================
 CREATE TABLE IF NOT EXISTS stg.map_channel   (source_code text PRIMARY KEY, channel_id int NOT NULL, note text);
 CREATE TABLE IF NOT EXISTS stg.map_province  (source_name text PRIMARY KEY, province_code text NOT NULL, province_name text NOT NULL,
                                               region text NOT NULL CHECK (region IN ('Bắc','Trung','Nam')));
@@ -82,7 +82,7 @@ CREATE TABLE IF NOT EXISTS stg.inventory_daily (
   qty_imported int NOT NULL, qty_sold int NOT NULL, qty_returned int NOT NULL, qty_adjusted int NOT NULL, stockout_flag smallint NOT NULL,
   PRIMARY KEY (batch_id, balance_date, warehouse_id, sku));
 
--- Chi phí QC mức ngày (atomic của nguồn, M2 §2.1.3). Giữ qua các batch để tính lại tháng chưa kết thúc.
+-- Chi phí quảng cáo mức ngày; giữ qua các batch để tính lại tháng chưa kết thúc.
 CREATE TABLE IF NOT EXISTS stg.ad_spend_daily (
   batch_id bigint NOT NULL, dq_status text NOT NULL, ad_spend_log_id bigint NOT NULL, campaign_id int NOT NULL,
   channel_code text NOT NULL, channel_id int NOT NULL, log_date date NOT NULL, month_key int NOT NULL,

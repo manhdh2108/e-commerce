@@ -1,4 +1,4 @@
-/* Read-only presentation: internal action keys never become primary UI labels. */
+/* Hiển thị chỉ đọc: mã hành động nội bộ không dùng làm nhãn chính. */
 (function (root) {
   const names = {catalog:'Sản phẩm & Người bán',orders:'Khách hàng & Đơn hàng',warehouse:'Kho vận',marketing:'Marketing',analytics:'Hành vi truy cập',finance:'Tài chính'};
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -41,14 +41,26 @@
     if (field.key === 'amount' || field.key === 'min_order') return `${number(value)} đồng`;
     if (['rate','success_rate'].includes(field.key)) return `${number(value)}%`;
     if (field.type === 'date') return day(value);
-    const words = {Web:'Website',App:'Ứng dụng',Livestream:'Phát trực tiếp',COD:'Thanh toán khi nhận hàng',Momo:'Ví MoMo','ZaloPay':'Ví ZaloPay','Credit Card':'Thẻ tín dụng','Bank Transfer':'Chuyển khoản',Mobile:'Điện thoại',Desktop:'Máy tính',Tablet:'Máy tính bảng',Organic:'Truy cập tự nhiên',Direct:'Truy cập trực tiếp','Normal':'Thông thường',Preferred:'Ưu tiên',Mall:'Gian hàng Mall',Member:'Thành viên',Silver:'Bạc',Gold:'Vàng',Platinum:'Bạch kim'};
+    const words = {direct:'Đặt trực tiếp',linked:'Từ phiên và giỏ hàng',none:'Không áp ưu đãi',auto:'Tự chọn hợp lệ',category:'Danh mục chỉ định',all_leaf:'Tất cả danh mục lá',all_failed:'Mọi vận đơn giao thất bại',attempts_exhausted:'Chỉ khi hết số lần giao lại',Web:'Website',App:'Ứng dụng',Livestream:'Phát trực tiếp',COD:'Thanh toán khi nhận hàng',Momo:'Ví MoMo','ZaloPay':'Ví ZaloPay','Credit Card':'Thẻ tín dụng','Bank Transfer':'Chuyển khoản',Mobile:'Điện thoại',Desktop:'Máy tính',Tablet:'Máy tính bảng',Organic:'Truy cập tự nhiên',Direct:'Truy cập trực tiếp','Normal':'Thông thường',Preferred:'Ưu tiên',Mall:'Gian hàng Mall',Member:'Thành viên',Silver:'Bạc',Gold:'Vàng',Platinum:'Bạch kim'};
     return words[value] || String(value);
   }
   function parameters(a, cfg) {
-    return a.fields.flatMap(field => {
+    const rows = a.fields.flatMap(field => {
       const value = cfg.params?.[field.key] ?? field.default;
       return value === '' || value === null || value === undefined ? [] : [{label:field.label.replace(/\s*\(trống:.*\)$/,''),value:valueLabel(field,value)}];
     });
+    if(cfg.actor_pool)rows.push({label:'Nhóm thực hiện',value:cfg.actor_pool});
+    if(cfg.schedule?.start)rows.push({label:'Khung giờ',value:cfg.schedule.start+' – '+cfg.schedule.end});
+    if(cfg.schedule?.windows)rows.push({label:'Phân bố giờ hoạt động',value:cfg.schedule.windows.map(w=>w.start+' – '+w.end+' (trọng số '+w.weight+')').join('; ')});
+    if(cfg.schedule?.after_seconds)rows.push({label:'Độ trễ xử lý từ đầu vào',value:cfg.schedule.after_seconds.min+' – '+cfg.schedule.after_seconds.max+' giây'});
+    if(cfg.variant_mode==='cycle')rows.push({label:'Cách chọn nhóm tham số',value:'Luân phiên từng nhóm'});
+    if(cfg.phase!==undefined)rows.push({label:'Thứ tự xử lý',value:cfg.phase});
+    if(cfg.preferences?.products)rows.push({label:'Ưu tiên sản phẩm',value:cfg.preferences.products.source==='session_views'?'Sản phẩm đã xem trong phiên':'Sở thích từ tìm kiếm trong phiên'});
+    if(cfg.schedule?.offset_seconds)rows.push({label:'Theo phiên',value:'Độ trễ từ lúc mở phiên (giây): '+cfg.schedule.offset_seconds.min+' – '+cfg.schedule.offset_seconds.max});
+    if(cfg.parameter_rules?.length)rows.push({label:'Tham số theo điều kiện',value:cfg.parameter_rules.length+' quy tắc, ưu tiên quy tắc khớp đầu tiên'});
+    if(cfg.delay_days)rows.push({label:'Độ trễ tối thiểu',value:cfg.delay_days+' ngày'});
+    if(cfg.variants?.length){const total=cfg.variants.reduce((n,r)=>n+r.weight,0);for(const row of cfg.variants){rows.push({label:'Nhóm '+row.name,value:`Trọng số ${row.weight}/${total}: `+parameters(a,{params:{...cfg.params,...row.params}}).map(p=>p.label+': '+p.value).join('; ')})}}
+    return rows;
   }
   function technical(code) {
     return `<details class="technical"><summary>Chi tiết kỹ thuật</summary><span>Mã nội bộ: <code>${esc(code)}</code></span></details>`;

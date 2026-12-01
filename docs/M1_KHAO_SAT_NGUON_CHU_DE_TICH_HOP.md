@@ -2,7 +2,7 @@
 
 Sản phẩm của Milestone 1 (lộ trình, Inmon chương 1–2): **1.1** bản đồ hệ thống nguồn và ranh giới OLTP ↔ DW, **1.2** danh mục chủ đề, **1.3** bảng quy tắc tích hợp và quy tắc lưu vết.
 
-Số liệu được đo trên `mock_oltp` lúc 22:26 ngày 07/11/2026, khi dữ liệu mô phỏng đã có từ 01/01 đến 12/01/2026, bằng role chỉ đọc `dw_reader`. Script đo: [dw/sql/05_profiling/m1_source_profile.sql](../../../dw/sql/05_profiling/m1_source_profile.sql); output đầy đủ: [evidence/03_m1_source_profile.txt](../../implementation/evidence/03_m1_source_profile.txt). Dữ liệu vẫn đang được sinh nên số dòng sẽ tăng, nhưng cấu trúc và các quy tắc không đổi.
+Số liệu được đo trên `mock_oltp` lúc 22:26 ngày 07/11/2026, khi dữ liệu mô phỏng đã có từ 01/01 đến 12/01/2026, bằng role chỉ đọc `dw_reader`. Script đo: [dw/sql/05_profiling/m1_source_profile.sql](../dw/sql/05_profiling/m1_source_profile.sql); output đầy đủ: [evidence/03_m1_source_profile.txt](implementation/evidence/03_m1_source_profile.txt). Dữ liệu vẫn đang được sinh nên số dòng sẽ tăng, nhưng cấu trúc và các quy tắc không đổi.
 
 ---
 
@@ -38,7 +38,7 @@ Sàn có **6 hệ thống vận hành** dùng chung một database OLTP (`mock_o
 | S6 | **Tài chính** | `seller_payouts`, `seller_payout_items` | 0, 0 | Kỳ thanh toán | Fact_Seller_Settlement (vòng 4) |
 | S7 | **Crawler Tiki** (SQLite) | `products`, `product_raw`, `product_categories` | 3.532 | Sản phẩm | Cây danh mục nhiều cấp (`primary_category_path`) |
 
-Bảng tài chính hiện còn trống vì tiền trả seller có thời gian giữ (`payout_hold_days`), không phải lỗi. Quảng cáo đa kênh bắt đầu có từ ngày mô phỏng 30/01 (xem [ghi chép bước 01](../../implementation/01_buoc-1.0_cau-hinh-mock-scd.md)).
+Bảng tài chính hiện còn trống vì tiền trả seller có thời gian giữ (`payout_hold_days`), không phải lỗi. Quảng cáo đa kênh bắt đầu có từ ngày mô phỏng 30/01 (xem [ghi chép bước 01](implementation/01_buoc-1.0_cau-hinh-mock-scd.md)).
 
 ### 1.1.2. Sơ đồ ranh giới OLTP ↔ DW
 

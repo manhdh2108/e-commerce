@@ -1,5 +1,5 @@
--- PLAN 4.3 / 4.8 — Ba bảng fact (galaxy schema). Grain theo M2_GRAIN_PHAN_TANG.md.
--- Fact_Order_Item và Fact_Inventory_Snapshot: partition RANGE theo date_key (tháng) — dùng cho BM02.
+-- Ba bảng fact (galaxy schema). Grain xem docs/M2_GRAIN_PHAN_TANG.md.
+-- Fact_Order_Item và Fact_Inventory_Snapshot partition theo tháng (RANGE date_key).
 
 -- ===================== Fact_Order_Item (transaction) =====================
 CREATE TABLE IF NOT EXISTS dw.fact_order_item (
@@ -89,10 +89,10 @@ BEGIN
   END LOOP;
 END $$;
 
--- Bổ sung sau khi phát hiện movement_type 'Return' ở nguồn (bước 07)
+-- Cột hàng trả về kho (nguồn có movement_type 'Return')
 ALTER TABLE dw.fact_inventory_snapshot ADD COLUMN IF NOT EXISTS qty_returned int NOT NULL DEFAULT 0 CHECK (qty_returned >= 0);
 
--- Index FK phục vụ join/drill (BM03 sẽ thử thêm index ghép riêng ở schema bench)
+-- Index khóa ngoại phục vụ join/drill
 CREATE INDEX IF NOT EXISTS ix_foi_product  ON dw.fact_order_item (product_key);
 CREATE INDEX IF NOT EXISTS ix_foi_seller   ON dw.fact_order_item (seller_key);
 CREATE INDEX IF NOT EXISTS ix_foi_customer ON dw.fact_order_item (customer_key);

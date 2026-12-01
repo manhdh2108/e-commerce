@@ -1,10 +1,11 @@
-"""PLAN 6.3 — Dashboard kho dữ liệu TMĐT (Streamlit + Plotly), 9 màn hình chia hai chế độ: Thống kê (stats.py, mặc định) và Kỹ thuật kho dữ liệu (fact_tabs.py và các màn hình kiểm tra).
+"""Dashboard kho dữ liệu TMĐT (Streamlit + Plotly).
+
+Hai chế độ: Thống kê (questions.py, stats.py) và Kỹ thuật kho dữ liệu (fact_tabs.py và các màn hình kiểm tra).
 
     bash dashboard/run.sh            # chạy nền trong WSL → http://localhost:8501
     .venv/bin/streamlit run dashboard/app.py
 
-Kết nối bằng role CHỈ ĐỌC dw_analyst (đổi bằng biến môi trường DW_DASH_URL). Mọi số liệu đọc từ dw/mart/audit;
-KPI non-additive tính lại từ tử/mẫu theo mart.kpi_definitions. Mọi bảng có nút xuất CSV.
+Kết nối bằng role chỉ đọc dw_analyst (đổi qua biến DW_DASH_URL). Tỷ lệ, bình quân tính lại từ tử và mẫu. Bảng nào cũng xuất được CSV.
 """
 import datetime as dt
 
@@ -14,6 +15,7 @@ import psycopg
 import streamlit as st
 
 import fact_tabs
+import questions
 import stats
 from common import DSN, intf, num, pct, q, table, vnd
 
@@ -129,7 +131,7 @@ def page_sales():
     with left:
         st.subheader("Theo danh mục (cây: cấp con của lựa chọn)")
         cond = "a.parent_category_key = %(cat)s" if cat_key is not None else "a.level = 1"
-        # mỗi dòng fact được quy về đúng MỘT tổ tiên ở cấp con của lựa chọn (cây một cha) → không cộng lặp
+        # mỗi dòng fact quy về đúng một danh mục con (cây một cha) nên không bị cộng lặp
         cat = num(q(f"""SELECT a.category_name AS danh_muc, a.is_leaf AS la, sum(f.net_revenue) AS doanh_thu_thuan,
                         count(DISTINCT f.order_id) AS so_don, sum(f.quantity) AS so_mon
                         {from_}
@@ -400,7 +402,7 @@ def page_perf():
 
 
 # ------------------------------------------------------------------------------------------------
-STATS = {"Tổng quan": stats.page_overview, "Bán hàng chi tiết": page_sales, "Tồn kho": stats.page_inventory, "Quảng cáo": stats.page_ads}
+STATS = {"Câu hỏi phân tích": questions.render, "Tổng quan": stats.page_overview, "Bán hàng chi tiết": page_sales, "Tồn kho": stats.page_inventory, "Quảng cáo": stats.page_ads}
 TECH = {"3 bảng Fact và kỹ thuật (SCD, bridge)": fact_tabs.render, "Lịch sử thuộc tính (SCD)": page_scd,
         "Đối soát vận hành (drill-across)": page_drill, "Chất lượng dữ liệu": page_dq, "Hiệu năng": page_perf}
 

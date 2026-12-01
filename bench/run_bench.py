@@ -1,17 +1,14 @@
-"""PLAN 7 — Thí nghiệm hiệu năng BM01 (Materialized View), BM02 (Partition), BM03 (Index).
+"""Thí nghiệm hiệu năng: BM01 (materialized view), BM02 (partition), BM03 (index).
 
-    bash bench/run.sh                    # tạm dừng mock → setup + run → chạy lại mock (khuyên dùng)
-    .venv/bin/python -m bench.run_bench setup        # dựng dữ liệu nhân bản trong schema bench
+    bash bench/run.sh                                  # tạm dừng mock → setup + run → chạy lại mock
+    .venv/bin/python -m bench.run_bench setup          # dựng dữ liệu nhân bản trong schema bench
     .venv/bin/python -m bench.run_bench run [--only BM02] [--rounds 15] [--warmup 3]
 
-Dữ liệu thí nghiệm (PLAN 7.1) — CHỈ phục vụ thí nghiệm, không phục vụ báo cáo:
-  bench.foi_*   : nhân bản dw.fact_order_item 1.680 lần (~2 triệu dòng): bản k dịch ngày (k mod 36)×10 ngày trong 2026,
-                  order_id += k×10^7, seller_key hoán vị tất định ((seller_key×31 + k×17) mod 481) + 1 → mỗi seller ~4.000 dòng.
-                  Ghi vật lý theo thứ tự date_key (giống fact nạp tăng dần theo ngày).
-  bench.inv_*   : nhân bản dw.fact_inventory_snapshot (12 ngày thật) 30 lần, dịch 12×j ngày → 360 ngày (~6,6 triệu dòng).
-Quy trình đo (PLAN 7.3): kiểm tra kết quả tương đương (md5) → 3 lượt warm-up + 15 lượt đo, mỗi lượt xáo thứ tự biến thể
-(seed 42), concurrency 1, đo thời gian phía client (execute + fetch hết kết quả) → median, p95, speedup = median baseline /
-median biến thể; EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) lưu bench/results/plans/; lượt đo thô bench/results/raw_<run>.csv.
+Dữ liệu thí nghiệm (chỉ để đo, không dùng cho báo cáo):
+  bench.foi_* : nhân bản fact_order_item thành ~2 triệu dòng (dịch ngày, đổi order_id, hoán vị seller → ~4.000 dòng/seller).
+  bench.inv_* : nhân bản fact_inventory_snapshot thành ~6,6 triệu dòng (12 ngày thật × 30 lần → 360 ngày).
+Cách đo: kiểm tra các biến thể cho cùng kết quả (md5) → 3 lượt làm nóng + 15 lượt đo, xáo thứ tự mỗi lượt (seed 42)
+→ median, p95, speedup = median baseline / median biến thể. Kế hoạch EXPLAIN lưu ở bench/results/plans/.
 """
 import argparse
 import csv
@@ -75,7 +72,7 @@ def partitioned(name, cols_src, select, order, pk=None):
 
 
 SETUP = [
-    # (đối tượng, loại, [câu lệnh]) — thời gian dựng mỗi đối tượng được ghi vào bench.bm_object
+    # (đối tượng, loại, [câu lệnh]); thời gian dựng ghi vào bench.bm_object
     ("foi_noidx", "table", ["DROP TABLE IF EXISTS bench.foi_noidx CASCADE",
                             f"CREATE TABLE bench.foi_noidx AS {FOI_SELECT} ORDER BY 5, 2, 3"]),
     ("foi_idx_seller", "table+index", ["DROP TABLE IF EXISTS bench.foi_idx_seller",
@@ -119,9 +116,9 @@ CREATE TABLE IF NOT EXISTS bench.bm_result (
   note text, measured_at timestamp NOT NULL DEFAULT now(), PRIMARY KEY (run_id, experiment, query_id, variant));
 """
 
-S = "{seller}"  # điền seller có số dòng trung vị lúc chạy
+S = "{seller}"  # thay bằng seller có số dòng trung vị
 EXPERIMENTS = [
-    # (thí nghiệm, mã query, mô tả, [(biến thể, SQL)], ghi chú) — biến thể đầu tiên là baseline
+    # (thí nghiệm, mã query, mô tả, [(biến thể, SQL)], ghi chú); biến thể đầu là baseline
     ("BM01", "Q1a", "Doanh thu tháng × danh mục — fact nhân bản ~2 triệu dòng", [
         ("Tổng hợp trực tiếp fact", MV_SALES.format(t="bench.foi_noidx") + " ORDER BY 1, 2"),
         ("Đọc MV", "SELECT month_key, category_key, net_revenue, quantity, order_count FROM bench.mv_sales_month_category_scaled ORDER BY 1, 2")],
@@ -193,8 +190,7 @@ def setup():
         cur = con.cursor()
         cur.execute(META)
         cur.execute("SET maintenance_work_mem = '512MB'")
-        # /dev/shm của container chỉ 64 MB: bảo trì song song (VACUUM/CREATE INDEX) xin vùng nhớ chia sẻ lớn → lỗi
-        # "could not resize shared memory segment". Chỉ áp dụng cho bước dựng dữ liệu, không cho lúc đo.
+        # /dev/shm của container chỉ 64 MB: tắt chạy song song khi VACUUM/CREATE INDEX để tránh lỗi bộ nhớ chia sẻ.
         cur.execute("SET max_parallel_maintenance_workers = 0")
         for name, kind, stmts in SETUP:
             t0 = time.time()
@@ -203,7 +199,7 @@ def setup():
             sec = time.time() - t0
             if kind != "index":
                 t1 = time.time()
-                cur.execute(f"VACUUM (ANALYZE, PARALLEL 0) bench.{name}")  # visibility map + thống kê (index-only scan, planner)
+                cur.execute(f"VACUUM (ANALYZE, PARALLEL 0) bench.{name}")  # cập nhật visibility map và thống kê cho planner
                 note = f"VACUUM ANALYZE {time.time() - t1:.1f} s"
             else:
                 note = "thời gian = CREATE INDEX"
@@ -217,7 +213,7 @@ def setup():
                            row_count = EXCLUDED.row_count, size_mb = EXCLUDED.size_mb, build_seconds = EXCLUDED.build_seconds,
                            built_at = now(), note = EXCLUDED.note""", (name, kind, rows, mb, round(sec, 3), note))
             log(event="built", object=name, kind=kind, rows=rows, size_mb=mb, sec=round(sec, 2))
-        # thời gian REFRESH (chi phí của MV, BM01)
+        # đo thời gian REFRESH (chi phí của MV)
         for mv in ("mv_sales_month_category_scaled", "mv_inventory_month_category_scaled"):
             t0 = time.time()
             cur.execute(f"REFRESH MATERIALIZED VIEW bench.{mv}")
@@ -292,13 +288,13 @@ def run(only, rounds, warmup):
             if only and exp not in only:
                 continue
             variants = [(v, sql.replace(S, str(seller))) for v, sql in variants]
-            # 1) kết quả tương đương
+            # 1) các biến thể phải cho cùng kết quả
             hashes, nrows = {}, {}
             for v, sql in variants:
                 rows = cur.execute(sql).fetchall()
                 hashes[v], nrows[v] = digest(rows), len(rows)
             base_hash = hashes[variants[0][0]]
-            # 2) warm-up + đo, xáo thứ tự mỗi lượt
+            # 2) làm nóng rồi đo, xáo thứ tự biến thể mỗi lượt
             times = {v: [] for v, _ in variants}
             for r in range(warmup + rounds):
                 order = variants[:]
@@ -346,7 +342,7 @@ def main():
     ap.add_argument("--rounds", type=int, default=15)
     ap.add_argument("--warmup", type=int, default=3)
     a = ap.parse_args()
-    if a.cmd == "clean":  # xóa dữ liệu nhân bản (~5 GB trong docker_data.vhdx trên ổ D), GIỮ bm_run/bm_object/bm_result
+    if a.cmd == "clean":  # xóa dữ liệu nhân bản, giữ kết quả đo (bm_run/bm_object/bm_result)
         with psycopg.connect(config.TARGET_URL, autocommit=True) as con:
             for name, kind, _ in reversed(SETUP):
                 if kind == "matview":

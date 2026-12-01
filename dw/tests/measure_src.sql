@@ -1,5 +1,5 @@
--- Kiểm thử measure (PLAN 4.8.7) — PHÍA NGUỒN: tính lại measure trực tiếp từ OLTP gốc (mock_oltp),
--- độc lập với raw/stg/ETL. Chạy cùng measure_dw.sql rồi so từng dòng kết quả (dw/tests/run_measure_tests.sh).
+-- Kiểm thử measure, phía nguồn: tính lại measure trực tiếp từ OLTP (mock_oltp), độc lập với ETL.
+-- So từng dòng với kết quả measure_dw.sql (xem run_measure_tests.sh).
 -- Tham số: :until = ngày cuối cửa sổ đã nạp (watermark_to của batch SUCCESS mới nhất).
 \pset format unaligned
 \pset tuples_only on

@@ -1,8 +1,7 @@
-"""Build docs/mock-design/examples/scenarios/dw-scd-2026.json from dw-lite-2026.json.
+"""Sinh docs/mock-design/examples/scenarios/dw-scd-2026.json từ dw-lite-2026.json.
 
-Purpose (DW plan step 1.0): from 2026-01-25 on, generate dimension changes for SCD 1/2/3
-and multi-channel ad spend. Engine code is unchanged; only the scenario config differs.
-Deterministic: no randomness here; the engine's seeded RNG picks targets.
+Từ 25/01/2026 bật thêm các hành động làm thay đổi dimension (cho SCD1/2/3) và quảng cáo đa kênh.
+Chỉ đổi cấu hình kịch bản, không đổi engine. Không dùng ngẫu nhiên ở đây; RNG có seed của engine chọn đối tượng.
 
     python scripts/mock_runner/make_dw_scd_config.py
 """
@@ -12,7 +11,7 @@ import pathlib
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SCEN = ROOT / "docs/mock-design/examples/scenarios"
-SWITCH = dt.date(2026, 1, 25)  # first day simulated with this config
+SWITCH = dt.date(2026, 1, 25)  # ngày đầu tiên dùng cấu hình này
 END = dt.date(2026, 12, 31)
 
 src = json.loads((SCEN / "dw-lite-2026.json").read_text(encoding="utf-8"))
@@ -20,7 +19,7 @@ cfg = src["config"]
 
 
 def days(step, offset=0):
-    """Dates from SWITCH..END every `step` days (as ISO strings)."""
+    """Các ngày từ SWITCH đến END, cách nhau `step` ngày (chuỗi ISO)."""
     out, d = [], SWITCH + dt.timedelta(days=offset)
     while d <= END:
         out.append(d.isoformat())

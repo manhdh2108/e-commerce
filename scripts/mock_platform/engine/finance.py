@@ -1,4 +1,4 @@
-"""Settlement from immutable line policy snapshots, with per-line ownership ledger."""
+"""Đối soát từ bản chụp chính sách bất biến của từng dòng, có sổ cái theo dòng."""
 
 from datetime import date, datetime, timedelta
 
@@ -144,9 +144,8 @@ class FinanceWorkflow:
                         ),
                     )
                 )
-            # Một seller chỉ có một kỳ đối soát kết thúc trong cùng ngày: dòng đủ điều kiện muộn hơn
-            # trong ngày (hết thời gian giữ tiền sau lượt đối soát đầu) chờ kỳ của ngày sau. Nếu không,
-            # (seller_id, period_start, period_end) bị trùng → vi phạm unique (sự cố 07/11/2026, ngày mô phỏng 14/01).
+            # Mỗi seller chỉ một kỳ đối soát kết thúc trong một ngày; dòng đủ điều kiện muộn hơn chờ kỳ ngày sau,
+            # tránh trùng (seller_id, period_start, period_end).
             settled_today = {
                 r["seller_id"]
                 for r in self.u.rows("seller_payouts")

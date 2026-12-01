@@ -1,4 +1,4 @@
-"""Actor identity, role and scope binding; definitions live in environment config."""
+"""Gắn danh tính, vai trò và phạm vi cho actor; định nghĩa nằm trong cấu hình môi trường."""
 
 from sqlalchemy import func, select
 
@@ -11,7 +11,7 @@ from ..config.configuration import (
     validate_filters,
 )
 
-# Process-local cache of weighted sampling frames, keyed by pool definition.
+# Cache khung lấy mẫu có trọng số trong tiến trình, theo định nghĩa pool.
 _SAMPLING_CACHE = {}
 
 
@@ -99,7 +99,7 @@ class ActorBinding:
             entity_id = row["id"]
             identity = f"{table}:{entity_id}"
         key = "actor:" + identity
-        # Stable attributes survive days and different roles/pools. Config snapshots do not rewrite existing identities.
+        # Thuộc tính ổn định giữ nguyên qua các ngày và vai trò; cấu hình mới không ghi đè danh tính đã có.
         self.actor = e.getmeta(key) or {
             "id": identity,
             "entity": table,
@@ -152,10 +152,10 @@ class ActorBinding:
 
     @staticmethod
     def sampling_frame(e, t, pool):
-        """(ids, weights) ordered by id; same result as weighting every full row.
+        """(ids, weights) sắp theo id; kết quả giống như tính trọng số trên cả dòng.
 
-        Only id and the sampling field are read. On PostgreSQL the frame is cached
-        per process and reused while an md5 fingerprint of (id, field) is unchanged.
+        Chỉ đọc id và cột lấy mẫu. Trên PostgreSQL, khung được cache theo tiến trình
+        và dùng lại khi md5 của (id, cột) không đổi.
         """
         import json
 
@@ -313,7 +313,7 @@ class ActorBinding:
                 "cart_items",
                 "customer_addresses",
             )
-            # Some shared resources are deliberately actor-independent.
+            # Một số tài nguyên dùng chung, cố ý không gắn với actor.
             if (
                 relevant
                 and self.actor["entity"] == "carriers"

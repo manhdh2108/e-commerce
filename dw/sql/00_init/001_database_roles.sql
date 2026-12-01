@@ -1,5 +1,5 @@
--- PLAN 1.1 — Database kho và các role. Chạy trên database `postgres` bằng superuser `mock`.
--- Idempotent: chạy lại không lỗi. Mật khẩu chỉ dùng cho môi trường local.
+-- Tạo database kho và các role. Chạy trên database postgres bằng superuser mock.
+-- Chạy lại không lỗi (idempotent). Mật khẩu chỉ dùng cho môi trường local.
 --   psql -U mock -d postgres -v ON_ERROR_STOP=1 -f 001_database_roles.sql
 
 -- 1. Role
@@ -13,7 +13,7 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dw_etl') THEN
     CREATE ROLE dw_etl LOGIN PASSWORD 'dw_etl_local';
   END IF;
-  -- Nhà phân tích / dashboard: chỉ đọc dw, mart (đề xuất Bảng 3)
+  -- Nhà phân tích / dashboard: chỉ đọc dw, mart
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dw_analyst') THEN
     CREATE ROLE dw_analyst LOGIN PASSWORD 'dw_analyst_local';
   END IF;
@@ -30,5 +30,5 @@ WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'dwh') \gexec
 REVOKE CONNECT ON DATABASE dwh FROM PUBLIC;
 GRANT CONNECT ON DATABASE dwh TO dw_etl, dw_analyst;
 
--- Nhà phân tích luôn ở phiên chỉ đọc trong dwh (cần superuser nên đặt ở đây, không ở 003)
+-- dw_analyst luôn ở phiên chỉ đọc trong dwh (cần superuser nên đặt ở đây)
 ALTER ROLE dw_analyst IN DATABASE dwh SET default_transaction_read_only = on;

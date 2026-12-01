@@ -1,16 +1,13 @@
-"""PLAN 5.2 — Extract (B1): OLTP + crawler Tiki → raw.* của một batch.
+"""Extract: OLTP + crawler Tiki → raw.* của một batch.
 
-    cd <repo> && .venv/bin/python -m dw.etl.extract [--until YYYY-MM-DD] [--from YYYY-MM-DD] [--type RERUN]
+    .venv/bin/python -m dw.etl.extract [--until YYYY-MM-DD] [--from YYYY-MM-DD] [--type RERUN]
 
-Nguyên tắc (M1 §1.4, PLAN 5.2):
-- Watermark: (watermark_from, watermark_to] là ngày mô phỏng ĐÃ HOÀN TẤT. watermark_to = last_day của Mock Studio;
-  watermark_from = watermark_to của batch SUCCESS gần nhất (lần đầu: 2025-12-31).
-- Đọc OLTP bằng dw_reader trong MỘT transaction REPEATABLE READ READ ONLY → mọi bảng cùng một snapshot
-  dù engine mock đang ghi.
-- Bảng giao dịch: theo cửa sổ thời gian. Bảng con không có cột thời gian (order_items, order_item_promotions):
-  theo khóa cha. Bảng dimension/danh mục: full snapshot (để so SCD).
-- raw bất biến (NV-01): chỉ INSERT, mỗi dòng có batch_id, extracted_at, row_hash = md5(dòng nguồn).
-- Mỗi bảng ghi audit.batch_table_log (stage EXTRACT): số dòng, checksum = md5 các row_hash theo thứ tự khóa.
+- Cửa sổ (watermark_from, watermark_to]: watermark_to = ngày mô phỏng cuối đã xong,
+  watermark_from = watermark_to của batch SUCCESS gần nhất.
+- Đọc mọi bảng nguồn trong một transaction REPEATABLE READ → cùng một snapshot dù mock đang ghi.
+- Bảng giao dịch lấy theo cửa sổ thời gian, bảng con lấy theo khóa cha, bảng danh mục lấy toàn bộ (để so SCD).
+- raw chỉ INSERT; mỗi dòng có batch_id, extracted_at, row_hash = md5(dòng nguồn).
+- Mỗi bảng ghi số dòng và checksum vào audit.batch_table_log.
 """
 import argparse
 import datetime as dt
@@ -25,8 +22,8 @@ import requests
 from . import config
 
 # ------------------------------------------------------------------------------------------------
-# Đặc tả trích xuất. {F}/{T}: đầu/cuối cửa sổ dạng timestamp '…' (F gồm, T không gồm);
-# {DF}/{DT}: cửa sổ dạng date (DF không gồm, DT gồm). ORDERS_IN_WINDOW: đơn phát sinh/đổi trong cửa sổ.
+# Đặc tả trích xuất. {F}/{T}: cửa sổ timestamp [F, T); {DF}/{DT}: cửa sổ date (DF, DT].
+# ORDERS_IN_WINDOW: đơn phát sinh hoặc thay đổi trong cửa sổ.
 # ------------------------------------------------------------------------------------------------
 TS = "({c} >= {F} AND {c} < {T})"
 ORDERS_IN_WINDOW = """SELECT o.id FROM orders o
@@ -92,7 +89,7 @@ def source_columns(src, table):
 
 
 def ensure_raw_table(dst, table, cols):
-    """raw.<bảng> = 3 cột kỹ thuật + đúng các cột nguồn (kiểu nguồn). Thêm cột mới nếu nguồn có thêm cột."""
+    """raw.<bảng> = 3 cột kỹ thuật + các cột nguồn; tự thêm cột khi nguồn có cột mới."""
     body = ",\n  ".join(f'"{c}" {t}' for c, t in cols)
     dst.execute(f"""CREATE TABLE IF NOT EXISTS raw."{table}" (
   batch_id bigint NOT NULL REFERENCES audit.batch_log (batch_id),
@@ -107,7 +104,7 @@ def ensure_raw_table(dst, table, cols):
 
 
 def protect_raw(dst, table):
-    """NV-01: raw bất biến — chặn UPDATE/DELETE/TRUNCATE ở mức DB, kể cả với chủ sở hữu bảng."""
+    """raw bất biến: trigger chặn UPDATE/DELETE/TRUNCATE, kể cả với chủ sở hữu bảng."""
     dst.execute("""CREATE OR REPLACE FUNCTION raw.forbid_mutation() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN RAISE EXCEPTION 'raw.% là bất biến (NV-01): không cho phép %', TG_TABLE_NAME, TG_OP; END $$""")
     dst.execute(f'CREATE OR REPLACE TRIGGER trg_raw_immutable BEFORE UPDATE OR DELETE ON raw."{table}" '
@@ -132,7 +129,7 @@ def table_stats(dst, batch_id, table, order_col):
 
 
 def extract_crawler(dst, batch_id, extracted_at):
-    """Crawler Tiki: đường dẫn danh mục của từng sản phẩm (IR-04) + cặp gốc/lá."""
+    """Đường dẫn danh mục của từng sản phẩm từ crawler Tiki, kèm cặp danh mục gốc/lá."""
     dst.execute("""CREATE TABLE IF NOT EXISTS raw.tiki_product_category (
   batch_id bigint NOT NULL REFERENCES audit.batch_log (batch_id), extracted_at timestamp NOT NULL, row_hash text NOT NULL,
   product_id bigint NOT NULL, primary_category_path text, root_category_id bigint, leaf_category_id bigint,
@@ -177,7 +174,7 @@ def main(argv=None):
         batch_id = dst.execute("""INSERT INTO audit.batch_log (batch_type, status, watermark_from, watermark_to, source_snapshot)
                                   VALUES (%s, 'RUNNING', %s, %s, %s) RETURNING batch_id""",
                                (a.type, frm, until, f"mock last_day={mock_last}")).fetchone()[0]
-        dst.commit()  # batch_log tồn tại kể cả khi extract lỗi (để ghi FAILED)
+        dst.commit()  # commit batch_log trước để vẫn ghi được FAILED khi lỗi
     log(event="batch_start", batch_id=batch_id, watermark_from=frm, watermark_to=until, mock_last_day=mock_last)
 
     fmt = {"F": f"'{frm + dt.timedelta(days=1)} 00:00:00'::timestamp", "T": f"'{until + dt.timedelta(days=1)} 00:00:00'::timestamp",
@@ -185,7 +182,7 @@ def main(argv=None):
     t0 = time.time()
     try:
         with psycopg.connect(config.SOURCE_URL) as src, psycopg.connect(config.TARGET_URL) as dst:
-            # Một snapshot nhất quán cho mọi bảng nguồn (transaction mở ở câu lệnh đầu tiên)
+            # mọi bảng nguồn đọc trong cùng một snapshot
             src.isolation_level = psycopg.IsolationLevel.REPEATABLE_READ
             src.read_only = True
             extracted_at = src.execute("SELECT now()::timestamp").fetchone()[0]
@@ -198,17 +195,17 @@ def main(argv=None):
                 dst.execute("""INSERT INTO audit.batch_table_log (batch_id, stage, table_name, rows_read, rows_written, checksum)
                                VALUES (%s, 'EXTRACT', %s, %s, %s, %s)""", (batch_id, table, n, n, checksum))
                 log(event="extracted", table=table, mode=mode, rows=n, checksum=checksum[:12], sec=round(time.time() - t1, 2), purpose=purpose)
-            src.rollback()  # kết thúc snapshot đọc
+            src.rollback()  # đóng snapshot
             n = extract_crawler(dst, batch_id, extracted_at)
             n2, checksum = table_stats(dst, batch_id, "tiki_product_category", "product_id")
             dst.execute("""INSERT INTO audit.batch_table_log (batch_id, stage, table_name, rows_read, rows_written, checksum)
                            VALUES (%s, 'EXTRACT', 'tiki_product_category', %s, %s, %s)""", (batch_id, n, n2, checksum))
             log(event="extracted", table="tiki_product_category", mode="FULL", rows=n2, checksum=checksum[:12], purpose="Cây danh mục (IR-04)")
             for table, *_ in SPEC + [("tiki_product_category",)]:
-                dst.execute(f'ANALYZE raw."{table}"')  # thống kê cho Transform
+                dst.execute(f'ANALYZE raw."{table}"')  # cập nhật thống kê cho bước Transform
             dst.execute("UPDATE audit.batch_log SET status = 'EXTRACTED', message = %s WHERE batch_id = %s",
                         (f"extract {round(time.time() - t0, 1)} s", batch_id))
-            dst.commit()  # raw của batch được ghi nguyên khối (all-or-nothing)
+            dst.commit()  # commit raw của cả batch một lần (all-or-nothing)
     except Exception as exc:
         with psycopg.connect(config.TARGET_URL) as dst:
             dst.execute("UPDATE audit.batch_log SET status = 'FAILED', finished_at = now(), message = %s WHERE batch_id = %s",

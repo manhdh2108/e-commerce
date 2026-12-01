@@ -2,7 +2,7 @@
 
 Sản phẩm của Milestone 2 (lộ trình, Inmon chương 3; Kimball – grain): **2.1** bản đặc tả mức hạt atomic, **2.2** tháp phân tầng Atomic → Summary.
 
-Số liệu đo trên `mock_oltp` lúc 22:30 ngày 07/11/2026 (dữ liệu mô phỏng 01/01–12/01/2026). Script: [dw/sql/05_profiling/m2_grain_check.sql](../../../dw/sql/05_profiling/m2_grain_check.sql); output: [evidence/04_m2_grain_check.txt](../../implementation/evidence/04_m2_grain_check.txt). Nguồn và quy tắc tích hợp xem [M1](M1_KHAO_SAT_NGUON_CHU_DE_TICH_HOP.md).
+Số liệu đo trên `mock_oltp` lúc 22:30 ngày 07/11/2026 (dữ liệu mô phỏng 01/01–12/01/2026). Script: [dw/sql/05_profiling/m2_grain_check.sql](../dw/sql/05_profiling/m2_grain_check.sql); output: [evidence/04_m2_grain_check.txt](implementation/evidence/04_m2_grain_check.txt). Nguồn và quy tắc tích hợp xem [M1](M1_KHAO_SAT_NGUON_CHU_DE_TICH_HOP.md).
 
 ---
 

@@ -40,3 +40,4 @@ Thư mục này ghi lại **chi tiết từng bước đã thực hiện** khi x
 | 13 | Chuẩn bị demo: màn hình tổng duyệt `v_consistency_check`, SQL cho DBeaver, kịch bản gọn | [13_chuan-bi-demo.md](13_chuan-bi-demo.md) → [KICH_BAN_DEMO.md](../KICH_BAN_DEMO.md) | ✅ Xong (view 21/21 PASS ~1,3 s; 7 file SQL; chưa quay video Plan B) | 09/11/2026 |
 | 13 | Màn hình dashboard 3 tab theo 3 fact, kèm SCD/bridge (nay nằm ở chế độ Kỹ thuật, xem bước 14) | [13_man-hinh-phan-tich-3-fact.md](13_man-hinh-phan-tich-3-fact.md) | ✅ Xong | 09/11/2026 |
 | 14 | Thiết kế lại dashboard: chế độ Thống kê cho người dùng nghiệp vụ | [14_thiet-ke-lai-dashboard-thong-ke.md](14_thiet-ke-lai-dashboard-thong-ke.md) | ✅ Xong | 09/11/2026 |
+| 15 | Màn hình "Câu hỏi phân tích" trả lời 5 câu hỏi của đề tài (kèm nạp batch 8) | [15_man-hinh-cau-hoi-phan-tich.md](15_man-hinh-cau-hoi-phan-tich.md) | 🔄 Code xong, `test_app.py` 10/10; chưa chụp lại sau lần sửa cuối (WSL hết bộ nhớ) | 10/11/2026 |

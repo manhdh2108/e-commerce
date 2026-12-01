@@ -1,6 +1,6 @@
-/* Dashboard and source controls. Every mutation follows an explicit button click. */
-const tableLabels={categories:'Danh mục',products:'Sản phẩm',sellers:'Người bán',customers:'Khách hàng',customer_addresses:'Địa chỉ khách',channels:'Kênh bán',payment_methods:'Phương thức thanh toán',orders:'Đơn hàng',order_items:'Chi tiết đơn',payments:'Thanh toán',returns:'Trả hàng',product_reviews:'Đánh giá',promotions:'Khuyến mãi',order_item_promotions:'Ưu đãi đã áp dụng',warehouses:'Kho',inventory_levels:'Tồn kho',inventory_movements:'Biến động kho',inventory_daily_balance:'Chốt tồn theo ngày',carriers:'Đơn vị vận chuyển',shipments:'Vận đơn',marketing_campaigns:'Chiến dịch',ad_spend_logs:'Chi phí quảng cáo',sessions:'Phiên truy cập',page_events:'Sự kiện truy cập',cart_items:'Mục giỏ hàng',seller_commission_rates:'Chính sách hoa hồng',seller_payouts:'Đối soát người bán'};
-const businessStatuses={Pending:'Chờ xử lý',Processing:'Đang xử lý',Completed:'Hoàn tất',Cancelled:'Đã hủy',Success:'Thành công',Failed:'Thất bại',Created:'Mới tạo',Picked:'Đã lấy hàng','In Transit':'Đang giao',Delivered:'Đã giao'};
+/* Dashboard và điều khiển nguồn dữ liệu. Mọi thay đổi chỉ chạy khi bấm nút. */
+const tableLabels={categories:'Danh mục',products:'Sản phẩm',sellers:'Người bán',customers:'Khách hàng',customer_addresses:'Địa chỉ khách',channels:'Kênh bán',payment_methods:'Phương thức thanh toán',orders:'Đơn hàng',order_items:'Chi tiết đơn',payments:'Thanh toán',returns:'Trả hàng',product_reviews:'Đánh giá',promotions:'Khuyến mãi',order_item_promotions:'Ưu đãi đã áp dụng',warehouses:'Kho',inventory_levels:'Tồn kho',inventory_movements:'Biến động kho',inventory_daily_balance:'Chốt tồn theo ngày',carriers:'Đơn vị vận chuyển',shipments:'Vận đơn',marketing_campaigns:'Chiến dịch',ad_spend_logs:'Chi phí quảng cáo',sessions:'Phiên truy cập',page_events:'Sự kiện truy cập',cart_items:'Mục giỏ hàng',seller_commission_rates:'Chính sách hoa hồng',seller_payouts:'Đối soát người bán',checkouts:'Yêu cầu checkout',checkout_lines:'Liên kết giỏ và dòng đơn',promotion_usages:'Lượt sử dụng ưu đãi',refunds:'Hoàn tiền',delivery_attempts:'Các lần giao hàng',seller_payout_items:'Chi tiết đối soát'};
+const businessStatuses={Pending:'Chờ xử lý',Processing:'Đang xử lý',Completed:'Hoàn tất',Cancelled:'Đã hủy',Success:'Thành công',Failed:'Thất bại',Created:'Mới tạo',Picked:'Đã lấy hàng','In Transit':'Đang giao',Delivered:'Đã giao',Returned:'Đã nhận hàng về',Approved:'Đã duyệt',Paid:'Đã chi',Requested:'Đã yêu cầu',Received:'Đã nhận',Refunded:'Đã hoàn tiền',Converted:'Đã đặt hàng'};
 function metricCards(items){return '<div class="stats">'+items.map(([label,value,hint])=>`<div class="stat"><div class="stat-label">${esc(label)}</div><div class="stat-value">${esc(value)}</div><small>${esc(hint)}</small></div>`).join('')+'</div>'}
 function statusBars(title,rows){const total=rows.reduce((n,r)=>n+r.count,0);return `<section class="card"><h2>${esc(title)}</h2>${rows.length?rows.map(r=>`<div class="status-line"><div><span>${esc(businessStatuses[r.status]||r.status)}</span><strong>${fmt(r.count)}</strong></div><progress max="${total||1}" value="${r.count}" aria-label="${esc(businessStatuses[r.status]||r.status)}"></progress></div>`).join(''):'<p class="empty">Chưa có dữ liệu.</p>'}</section>`}
 async function overview(){
@@ -30,8 +30,8 @@ async function overview(){
       planId='';syncId='';currentJob=j.id;location.hash='monitor';
     },'#reset-feedback');
   },'#reset-feedback');
-  await Promise.all([drawDashboard(),drawCrawler()]);
-  poll=setInterval(()=>{if(location.hash==='#overview'||!location.hash)Promise.all([drawDashboard(),drawCrawler()]).catch(()=>{})},5000);
+  await Promise.all([drawDashboard(),drawCrawler(),drawOverviewState()]);
+  poll=setInterval(()=>{if(location.hash==='#overview'||!location.hash)Promise.all([drawDashboard(),drawCrawler(),drawOverviewState()]).catch(()=>{})},5000);
 }
 function dailyOrderChart(rows){
   if(!rows.length)return '<p class="empty">Chưa có đơn hàng.</p>';
@@ -70,4 +70,13 @@ async function syncPage(){
     $('#source-check-result').innerHTML=metricCards([['Sản phẩm trong SQLite',fmt(p.source_count),'Toàn bộ sản phẩm nguồn'],['ID sản phẩm chưa có',fmt(p.source_new),`${fmt(p.new)} sản phẩm mới đủ điều kiện thêm`],['ID sản phẩm đã có',fmt(p.source_existing),'Giữ nguyên theo rule append-only'],['Bản ghi có lỗi',fmt(p.errors.length),'Cần kiểm tra SKU, chào bán hoặc trường bắt buộc']])+`<p class="label">Kiểm tra lúc ${esc(p.checked_at)}. Đếm sản phẩm, không đếm các dòng raw hoặc bảng phụ của crawler.</p>${p.errors.length?'<details><summary>Xem lỗi dữ liệu</summary>'+table(p.errors)+'</details>':''}`;
     notice('#source-feedback',p.new?'Có sản phẩm mới. Hãy Xem trước đồng bộ bên dưới để chọn giới hạn và thực hiện.':'Chưa có sản phẩm mới hợp lệ để đồng bộ.');
   },'#source-feedback');
+}
+
+async function drawOverviewState(){
+  await refresh();
+  if(!$('#overview-jobs'))return;
+  for(const [key,value] of Object.entries({catalog:fmt(state.counts?.products),orders:fmt(state.counts?.sellers),plan:state.last_day||'Chưa bắt đầu'})){
+    const node=document.querySelector(`[data-overview-stat="${key}"]`);if(node)node.textContent=value;
+  }
+  $('#overview-jobs').innerHTML=jobRows(state.jobs||[]);wireJobs();
 }

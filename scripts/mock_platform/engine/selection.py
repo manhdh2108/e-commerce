@@ -1,4 +1,4 @@
-"""Apply cheap SQL scope filters before Python business predicates."""
+"""Lọc phạm vi bằng SQL trước, rồi mới xét điều kiện nghiệp vụ trong Python."""
 
 from sqlalchemy import exists, select
 
@@ -27,8 +27,8 @@ class EligibleTargetSelector:
                 and e.p.get("checkout_mode", "direct") == "direct"
             )
         ):
-            # Unfiltered catalogue scan: same rows/order as SELECT ... ORDER BY id,
-            # served from the unit-of-work table image.
+            # Quét toàn catalog không lọc: cùng dòng/thứ tự như SELECT ... ORDER BY id,
+            # lấy từ ảnh bảng trong unit-of-work.
             rows = list(e.u.rows("products"))
             self.prepare(name, rows)
             return rows

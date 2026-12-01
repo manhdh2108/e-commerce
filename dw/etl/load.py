@@ -1,20 +1,18 @@
-"""PLAN 5.4–5.6 — Load (B3 dimension + SCD, B4 fact + bridge, B5 đối soát, B6 refresh mart): stg.* của một batch → dw.*
+"""Load: stg.* của một batch → dw.* (dimension + SCD, fact + bridge, đối soát, refresh mart).
 
-    cd <repo> && .venv/bin/python -m dw.etl.load [--batch N] [--reload]
+    .venv/bin/python -m dw.etl.load [--batch N] [--reload]
 
-- B3, B4, B5 chạy trong MỘT transaction. Một kiểm tra đối soát (RC-01..06, SCD-01/02) không đạt → rollback toàn bộ,
-  kết quả đối soát vẫn được ghi (transaction riêng) và batch → FAILED. Đạt hết → batch SUCCESS (mốc watermark mới).
-- Thứ tự batch: chỉ nạp batch có watermark_from = watermark_to của batch SUCCESS gần nhất (lần đầu: INITIAL_WATERMARK),
-  để không nạp lẫn batch cũ (ví dụ batch 1–3 trích từ bộ OLTP trước khi sinh lại).
-- --reload: nạp lại chính batch SUCCESS mới nhất → chứng minh idempotent (T3): SCD không sinh phiên bản mới, fact không nhân đôi.
+- Dimension, fact và đối soát chạy trong một transaction. Đối soát không đạt → rollback, batch FAILED
+  (kết quả đối soát vẫn được ghi). Đạt hết → batch SUCCESS.
+- Chỉ nạp batch nối tiếp batch SUCCESS gần nhất, tránh nạp lẫn batch cũ.
+- --reload: nạp lại batch SUCCESS mới nhất để chứng minh idempotent (không sinh phiên bản mới, không nhân đôi fact).
 
-Quy tắc dimension (PLAN 5.4):
-  khóa mới            → phiên bản đầu valid_from = 1900-01-01
-  đổi cột SCD1        → UPDATE tại chỗ MỌI phiên bản của khóa (không thêm phiên bản)
-  đổi cột SCD2        → đóng phiên bản current (valid_to = effective_date), mở phiên bản mới (valid_from = effective_date)
-                        effective_date = ngày updated_at nguồn; = valid_from của current → sửa tại chỗ (cùng ngày);
-                        < valid_from của current → đến muộn: cách ly DQ-23, không sửa hồi tố
-  SCD3 dim_seller_tier_t3: previous_tier ← current_tier, current_tier ← tier mới, tier_changed_on
+Quy tắc dimension:
+  khóa mới      → phiên bản đầu, valid_from = 1900-01-01
+  đổi cột SCD1  → ghi đè mọi phiên bản của khóa
+  đổi cột SCD2  → đóng phiên bản hiện tại, mở phiên bản mới từ ngày updated_at của nguồn;
+                  cùng ngày → sửa tại chỗ; ngày sớm hơn → đến muộn, cách ly DQ-23
+  SCD3 (dim_seller_tier_t3): previous_tier ← current_tier, current_tier ← hạng mới
 """
 import argparse
 import time
@@ -32,7 +30,7 @@ FIRST = "DATE '1900-01-01'"
 # B3 — Dimension
 # ------------------------------------------------------------------------------------------------
 SCD_DIMS = [
-    # (dimension, surrogate key, business key, cột SCD1, cột SCD2, SELECT nguồn từ stg (đặt tên cột như dimension))
+    # (dimension, surrogate key, business key, cột SCD1, cột SCD2, câu SELECT từ stg)
     ("dim_product", "product_key", "product_id",
      ["sku", "product_name", "brand_name", "seller_id", "original_price", "discount_rate"],
      ["list_price", "category_key", "is_active", "unit_cost_est"],
@@ -71,7 +69,7 @@ WHERE (dw.dim_category.category_name, dw.dim_category.is_named, dw.dim_category.
   IS DISTINCT FROM (EXCLUDED.category_name, EXCLUDED.is_named, EXCLUDED.level, EXCLUDED.is_leaf,
                     EXCLUDED.path_ids, EXCLUDED.path_names)""")
     changed = cur.rowcount
-    # cha / gốc sau khi mọi nút đã có (khóa ngoại tự tham chiếu)
+    # gán cha/gốc sau khi mọi nút đã có (khóa ngoại tự tham chiếu)
     cur.execute(f"""
 UPDATE dw.dim_category d SET parent_category_key = s.parent_id, root_category_key = s.root_id
 FROM stg.category s WHERE s.batch_id = {b} AND d.category_key = s.category_id
@@ -225,8 +223,7 @@ FOI_COLS = ["source_system", "order_id", "line_number", "order_code", "date_key"
 
 
 def upsert(cur, table, cols, conflict, update_cols, extra_set=""):
-    """Upsert theo khóa; trả về (số dòng mới, số dòng cập nhật). Bảng partition không cho RETURNING xmax,
-    nên đếm trước số khóa đã có."""
+    """Upsert theo khóa, trả về (số dòng mới, số dòng cập nhật). Bảng partition không hỗ trợ RETURNING xmax nên đếm khóa trước."""
     sets = ", ".join(f"{c} = EXCLUDED.{c}" for c in update_cols) + extra_set
     keys = [k.strip() for k in conflict.split(",")]
     existing = cur.execute(f"""SELECT count(*) FROM tmp_{table} t WHERE EXISTS (SELECT 1 FROM dw.{table} f
@@ -238,7 +235,7 @@ def upsert(cur, table, cols, conflict, update_cols, extra_set=""):
 
 def load_order_item(cur, b):
     t0 = time.time()
-    # Nhóm voucher của mỗi dòng hàng (đề xuất Bảng 9) → dim_promotion_group + bridge (tái dùng nhóm đã có)
+    # nhóm voucher của mỗi dòng hàng → dim_promotion_group + bridge (dùng lại nhóm đã có)
     cur.execute("DROP TABLE IF EXISTS tmp_sig")
     cur.execute(f"""CREATE TEMP TABLE tmp_sig AS
         SELECT order_item_id, min(group_signature) AS group_signature, count(*) AS n
@@ -295,7 +292,7 @@ WHERE s.batch_id = {b}""")
     cur.execute("DROP TABLE IF EXISTS tmp_foi")
     cur.execute("CREATE TEMP TABLE tmp_foi AS SELECT date_key, source_system, order_id, line_number FROM tmp_fact_order_item")
     read = cur.execute("SELECT count(*) FROM tmp_fact_order_item").fetchone()[0]
-    # Upsert theo khóa nghiệp vụ: chạy lại không nhân đôi (T3); dòng đổi trạng thái (Returned) cập nhật ở batch sau
+    # upsert theo khóa nghiệp vụ: chạy lại không nhân đôi; dòng đổi trạng thái (Returned) được cập nhật
     keep = {"source_system", "order_id", "line_number", "date_key", "batch_id"}
     ins, upd = upsert(cur, "fact_order_item", FOI_COLS, "date_key, source_system, order_id, line_number",
                       [c for c in FOI_COLS if c not in keep], f", updated_batch_id = {b}")
@@ -337,7 +334,7 @@ AD_SRC = """SELECT DISTINCT ON (ad_spend_log_id) * FROM stg.ad_spend_daily
 
 
 def load_ad_spend(cur, b):
-    """Gộp tháng từ mọi dòng ngày hợp lệ (batch này + các batch SUCCESS), tính lại trọn các tháng batch chạm tới."""
+    """Tính lại trọn các tháng mà batch chạm tới, từ mọi dòng ngày hợp lệ (batch này + các batch SUCCESS)."""
     t0 = time.time()
     cur.execute("DROP TABLE IF EXISTS tmp_ad")
     cur.execute(f"CREATE TEMP TABLE tmp_ad AS {AD_SRC.format(b=b)}")
@@ -410,7 +407,7 @@ def reconcile(cur, b):
     unknown = q("""SELECT count(*) FROM dw.fact_order_item WHERE (batch_id = {b} OR updated_batch_id = {b}) AND
                    0 IN (product_key, seller_key, customer_key, channel_key, payment_method_key, campaign_key, category_key)""")[0]
     out.append(("RC-06i", "Thông tin: số dòng fact của batch dùng khóa 0 = chưa xác định (không chặn)", None, unknown, True))
-    # Kiểm tra SCD sau nạp (T4)
+    # kiểm tra SCD sau khi nạp
     for dim, bk in (("dim_product", "product_id"), ("dim_seller", "seller_id"), ("dim_customer", "customer_id")):
         overlap = q(f"""SELECT count(*) FROM dw.{dim} a JOIN dw.{dim} c ON c.{bk} = a.{bk} AND c.ctid <> a.ctid
                         AND a.valid_from < c.valid_to AND c.valid_from < a.valid_to""")[0]
@@ -423,7 +420,7 @@ def reconcile(cur, b):
 
 # ------------------------------------------------------------------------------------------------
 def run_load(cur, b):
-    """B3 + B4 + B5 trên một cursor (gọi trong transaction). Trả về (stats, reconciliation)."""
+    """Nạp dimension, fact và đối soát trong transaction hiện tại. Trả về (stats, reconciliation)."""
     stats = {}
     t0 = time.time()
     stats["dim_category"] = load_category(cur, b)
@@ -485,7 +482,7 @@ def choose_batch(cur, batch, reload):
 
 
 def stage_done(cur, b):
-    """Batch FAILED ở bước Load (Transform đã xong) thì được nạp lại khi chỉ định --batch."""
+    """Batch lỗi ở bước Load (Transform đã xong) được nạp lại khi chỉ định --batch."""
     return cur.execute("""SELECT EXISTS (SELECT 1 FROM audit.batch_table_log WHERE batch_id = %s AND stage = 'TRANSFORM')""",
                        (b,)).fetchone()[0]
 
@@ -512,7 +509,7 @@ def main(argv=None):
             if failed:
                 raise RuntimeError("Đối soát không đạt: " + ", ".join(failed))
             write_reconciliation(cur, b, rc)
-            # giữ thời gian Extract/Transform, bỏ thông báo lỗi của lần Load trước (nếu có)
+            # giữ thời gian Extract/Transform, xóa thông báo lỗi của lần Load trước
             msg = cur.execute("""SELECT concat_ws('; ', substring(message from 'extract [0-9.]+ s'),
                                                  substring(message from 'transform [0-9.]+ s'))
                                  FROM audit.batch_log WHERE batch_id = %s""", (b,)).fetchone()[0] or ""
@@ -535,8 +532,7 @@ def main(argv=None):
 
 
 def refresh_mart(b):
-    """B6 (PLAN 5.1): refresh MV của mart CHỈ sau khi batch SUCCESS. Lỗi refresh không hủy batch:
-    mart giữ bản cũ, mart.v_data_freshness.mart_stale = true → dashboard hiển thị "dữ liệu cũ"."""
+    """Refresh MV của mart sau khi batch SUCCESS. Lỗi refresh không hủy batch: mart giữ dữ liệu cũ và bị đánh dấu stale."""
     t0 = time.time()
     try:
         with psycopg.connect(config.TARGET_URL) as con:

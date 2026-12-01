@@ -1,17 +1,16 @@
-"""Kiểm thử SCD1/SCD2/SCD3 của bước Load bằng ca có kiểm soát (PLAN 4.2: "logic SCD2 vẫn cài và kiểm thử bằng ca
-có kiểm soát ở stg"; tiêu chí T4). Chạy TRONG MỘT TRANSACTION RỒI ROLLBACK — kho không đổi.
+"""Kiểm thử SCD1/SCD2/SCD3 của bước Load bằng ca có kiểm soát. Chạy trong một transaction rồi rollback, kho không đổi.
 
-    cd <repo> && .venv/bin/python -m dw.tests.test_scd_load
+    .venv/bin/python -m dw.tests.test_scd_load
 
-Kịch bản (dựa trên batch SUCCESS mới nhất, mặc định batch 4):
+Kịch bản (dựa trên batch SUCCESS mới nhất):
   Batch giả X1 (hiệu lực 2026-02-01):
     customer A  đổi tỉnh             → SCD2: đóng bản cũ, mở bản mới
     customer B  đổi tên              → SCD1: ghi đè, không thêm phiên bản
     seller S    đổi hạng             → SCD2 dim_seller + SCD3 dim_seller_tier_t3
     product P   đổi giá + đổi tên    → SCD2 (giá) và SCD1 (tên ghi đè cả phiên bản cũ)
   Batch giả X2:
-    seller S    đổi hạng lần nữa cùng ngày 2026-02-01 → sửa tại chỗ (không thêm phiên bản)
-    customer A  đổi tỉnh với ngày 2026-01-20 (< 2026-02-01) → đến muộn: cách ly DQ-23, không sửa hồi tố
+    seller S    đổi hạng lần nữa cùng ngày 2026-02-01 → sửa tại chỗ
+    customer A  đổi tỉnh với ngày 2026-01-20 (sớm hơn) → đến muộn: cách ly DQ-23, không sửa hồi tố
   Tra cứu theo thời điểm: product P ngày 2026-01-15 và 2026-02-05 phải ra hai product_key khác nhau.
 """
 import psycopg

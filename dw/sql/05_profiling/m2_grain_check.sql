@@ -1,4 +1,4 @@
--- PLAN 3 / Milestone 2 — Kiểm tra grain atomic của 3 fact trên nguồn thật và đo kích thước cho tháp phân tầng.
+-- Kiểm tra grain của 3 fact trên nguồn và đo kích thước cho tháp phân tầng (Milestone 2).
 --   psql -U dw_reader -d mock_oltp -f m2_grain_check.sql
 \pset footer off
 

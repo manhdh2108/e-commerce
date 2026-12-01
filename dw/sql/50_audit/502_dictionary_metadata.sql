@@ -1,5 +1,5 @@
--- PLAN 4.7 — Từ điển dữ liệu (Milestone 3.3). Một nguồn duy nhất cho mô tả + lineage từng cột:
--- áp thành COMMENT ON COLUMN và ghi audit.column_lineage. Xem kết quả: SELECT * FROM audit.data_dictionary.
+-- Từ điển dữ liệu: mô tả và nguồn gốc (lineage) từng cột,
+-- ghi thành COMMENT ON COLUMN và audit.column_lineage. Xem: SELECT * FROM audit.data_dictionary.
 -- additivity: A additive | SA semi-additive | NA non-additive | KEY khóa | ATTR thuộc tính | TECH kỹ thuật
 
 CREATE TEMP TABLE md (tbl text, col text, descr text, src text, rule text, add text, scd text);

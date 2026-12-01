@@ -1,17 +1,15 @@
-"""PLAN 5.3 — Transform (B2): raw.* của một batch → stg.*, kiểm tra DQ, cách ly lỗi.
+"""Transform: raw.* của một batch → stg.*, kiểm tra chất lượng (DQ), cách ly dòng lỗi.
 
-    cd <repo> && .venv/bin/python -m dw.etl.transform [--batch N] [--max-quarantine-ratio 0.05]
+    .venv/bin/python -m dw.etl.transform [--batch N] [--max-quarantine-ratio 0.05]
 
-Mỗi thực thể chạy qua cùng một bộ máy (T1–T10 trong PLAN 5.3.1):
-  T2–T5  câu SELECT chuẩn hóa (ép kiểu, ánh xạ map_*, tích hợp khóa, cột dẫn xuất) → bảng tạm
-  T6     các quy tắc DQ (biểu thức boolean trên bảng tạm), đếm vào audit.dq_result
-  T7     dòng vi phạm ERROR → audit.quarantine (kèm rule_code, reason, payload) và bị loại;
-         WARN → vẫn vào stg với dq_status = 'WARN' (cũng ghi quarantine severity WARN để theo dõi)
-  T8     khử trùng lặp theo khóa nghiệp vụ (giữ bản mới nhất) — bản bị loại ghi WARN DQ-07
-  T10    kiểm đếm: đọc = VALID + WARN + cách ly + trùng; ghi audit.batch_table_log (TRANSFORM)
-Kiểm tra mức bảng: DQ-13/14 (cây danh mục), DQ-18 (tồn kho liên tục với sổ cái).
-Toàn bộ chạy trong MỘT transaction: lỗi → rollback, batch FAILED. Chạy lại cùng batch: xóa stg/audit
-TRANSFORM của batch rồi làm lại (stg không bất biến; raw thì bất biến).
+Mỗi thực thể đi qua cùng một quy trình:
+  1. SELECT chuẩn hóa (ép kiểu, ánh xạ mã, tích hợp khóa, cột dẫn xuất) → bảng tạm
+  2. Chạy các quy tắc DQ, ghi kết quả vào audit.dq_result
+  3. Dòng lỗi ERROR → audit.quarantine và bị loại; WARN vẫn vào stg (dq_status = 'WARN')
+  4. Khử trùng theo khóa nghiệp vụ, giữ bản mới nhất (bản bị loại ghi DQ-07)
+  5. Kiểm đếm: đọc = VALID + WARN + cách ly + trùng → audit.batch_table_log
+Kiểm tra mức bảng: DQ-13/14 (cây danh mục), DQ-18 (tồn kho liên tục).
+Chạy trong một transaction: lỗi → rollback, batch FAILED. Chạy lại cùng batch sẽ xóa stg của batch rồi làm lại.
 """
 import argparse
 import csv
@@ -28,8 +26,8 @@ MAPPINGS = config.ROOT / "dw/etl/mappings"
 
 
 # ------------------------------------------------------------------------------------------------
-# Đặc tả từng thực thể. {b} = batch_id; {T} = mốc cuối cửa sổ (không gồm) dạng timestamp.
-# rules: (mã, mức, biểu thức đúng khi VI PHẠM, lý do)
+# Đặc tả từng thực thể. {b} = batch_id; {T} = mốc cuối cửa sổ (không gồm).
+# rules: (mã, mức, biểu thức TRUE khi vi phạm, lý do)
 # ------------------------------------------------------------------------------------------------
 ENTITIES = []
 
@@ -39,7 +37,7 @@ def entity(name, source_table, key, order, select, rules, pk_expr=None):
                          rules=rules, pk_expr=pk_expr or key))
 
 
-# ---------- Danh mục (IR-04): path Tiki bỏ '1/2', cắt tại danh mục OLTP ----------
+# ---------- Danh mục: path từ crawler Tiki, bỏ tiền tố '1/2', cắt tại danh mục có trong OLTP ----------
 entity("category", "tiki_product_category + categories", "category_id", "category_id", """
 WITH prod AS (
   SELECT p.id, p.category_id AS cat, string_to_array(t.primary_category_path, '/')::bigint[] AS a, t.product_category_name AS pname
@@ -174,7 +172,7 @@ WHERE c.batch_id = {b}""", [
     ("DQ-04", "ERROR", "target_channel_id IS NULL", "Mã kênh chiến dịch không có trong map_channel (IR-03)"),
 ])
 
-# ---------- Bridge khuyến mãi (trước order_item_sales để DQ-16 dùng chung) ----------
+# ---------- Bridge khuyến mãi (chạy trước order_item_sales vì DQ-16 dùng lại) ----------
 entity("order_item_promotion", "order_item_promotions", "order_item_id, promotion_id", "order_item_id",
        """
 WITH x AS (
@@ -309,12 +307,12 @@ def run_entity(cur, b, e, fmt):
     cur.execute(f"""CREATE TEMP TABLE tmp_{name} AS
         SELECT s.*, row_number() OVER (PARTITION BY {e['key']} ORDER BY {e['order']}) AS rn FROM ({sel}
 ) s""")
-    cur.execute(f"ANALYZE tmp_{name}")  # bảng tạm không được autovacuum phân tích → planner cần thống kê
+    cur.execute(f"ANALYZE tmp_{name}")  # bảng tạm không được autovacuum phân tích nên phải ANALYZE thủ công
     rules = [(c, sev, expr.format(**fmt), reason) for c, sev, expr, reason in e["rules"]]
     err = " OR ".join(f"coalesce(({x}), false)" for c, sev, x, r in rules if sev == "ERROR") or "false"
     warn = " OR ".join(f"coalesce(({x}), false)" for c, sev, x, r in rules if sev == "WARN") or "false"
     total = cur.execute(f"SELECT count(*) FROM tmp_{name}").fetchone()[0]
-    # T6 + T7: kết quả từng quy tắc, cách ly
+    # 2–3: chạy quy tắc DQ, cách ly dòng lỗi
     for code, sev, expr, reason in rules:
         failed = cur.execute(f"SELECT count(*) FROM tmp_{name} t WHERE coalesce(({expr}), false)").fetchone()[0]
         cur.execute("""INSERT INTO audit.dq_result (batch_id, rule_code, table_name, severity, rows_checked, rows_failed)
@@ -324,7 +322,7 @@ def run_entity(cur, b, e, fmt):
                 SELECT %s, %s, ({e['pk_expr']})::text, %s, %s, %s, to_jsonb(t) - 'rn'
                 FROM tmp_{name} t WHERE coalesce(({expr}), false)""", (b, e["source_table"], code, sev, reason))
     quarantined = cur.execute(f"SELECT count(*) FROM tmp_{name} t WHERE {err}").fetchone()[0]
-    # T8: trùng khóa trong batch (chỉ tính trên dòng không lỗi)
+    # 4: khử trùng khóa trong batch (chỉ xét dòng không lỗi)
     dup = cur.execute(f"SELECT count(*) FROM tmp_{name} t WHERE NOT ({err}) AND rn > 1").fetchone()[0]
     cur.execute("""INSERT INTO audit.dq_result (batch_id, rule_code, table_name, severity, rows_checked, rows_failed)
                    VALUES (%s, 'DQ-07', %s, 'WARN', %s, %s)""", (b, name, total, dup))
@@ -332,16 +330,16 @@ def run_entity(cur, b, e, fmt):
         cur.execute(f"""INSERT INTO audit.quarantine (batch_id, source_table, source_pk, rule_code, severity, reason, payload)
             SELECT %s, %s, ({e['pk_expr']})::text, 'DQ-07', 'WARN', 'Trùng khóa nghiệp vụ trong batch — giữ bản mới nhất',
                    to_jsonb(t) - 'rn' FROM tmp_{name} t WHERE NOT ({err}) AND rn > 1""", (b, e["source_table"]))
-    # Ghi stg
+    # ghi vào stg
     cols = target_columns(cur, name)
     collist = ", ".join(cols)
     cur.execute(f"""INSERT INTO stg.{name} (batch_id, dq_status, {collist})
         SELECT %s, CASE WHEN {warn} THEN 'WARN' ELSE 'VALID' END, {collist}
         FROM tmp_{name} t WHERE NOT ({err}) AND rn = 1""", (b,))
     written = cur.rowcount
-    cur.execute(f"ANALYZE stg.{name}")  # thống kê cho các kiểm tra mức bảng và bước Load
+    cur.execute(f"ANALYZE stg.{name}")  # cập nhật thống kê cho kiểm tra mức bảng và bước Load
     n_warn = cur.execute(f"SELECT count(*) FROM stg.{name} WHERE batch_id = %s AND dq_status = 'WARN'", (b,)).fetchone()[0]
-    # T10: kiểm đếm
+    # 5: kiểm đếm
     ok = total == written + quarantined + dup
     cur.execute("""INSERT INTO audit.batch_table_log (batch_id, stage, table_name, rows_read, rows_valid, rows_warn,
                      rows_quarantined, rows_deduplicated, rows_written)
@@ -355,7 +353,7 @@ def run_entity(cur, b, e, fmt):
 
 
 def post_category(cur, b):
-    """Điền root/path/is_leaf; DQ-14: phát hiện chu trình (độ sâu > 10)."""
+    """Điền root/path/is_leaf cho cây danh mục; DQ-14: phát hiện chu trình (độ sâu > 10)."""
     cur.execute(f"""
 WITH RECURSIVE up AS (
   SELECT category_id AS start, category_id AS node, parent_id, 1 AS depth,
@@ -378,7 +376,7 @@ FROM top WHERE s.batch_id = {b} AND s.category_id = top.start""")
 
 
 def post_inventory(cur, b):
-    """DQ-18 (WARN): tồn ngày d = tồn ngày d-1 + Σ biến động ngày d (trong phạm vi batch)."""
+    """DQ-18 (WARN): tồn ngày d = tồn ngày d-1 + tổng biến động ngày d."""
     cur.execute(f"""
 INSERT INTO audit.quarantine (batch_id, source_table, source_pk, rule_code, severity, reason, payload)
 SELECT {b}, 'inventory_daily_balance', cur.balance_date || '/' || cur.warehouse_id || '/' || cur.sku, 'DQ-18', 'WARN',
@@ -413,7 +411,7 @@ def main(argv=None):
         if not row:
             raise SystemExit("Không có batch EXTRACTED để transform")
         b, status, wto = row
-        # FAILED chỉ được chạy lại khi chỉ định rõ --batch (raw của batch vẫn nguyên vẹn, bất biến)
+        # batch FAILED chỉ chạy lại khi chỉ định rõ --batch
         if status not in ("EXTRACTED", "TRANSFORMED") and not (status == "FAILED" and a.batch):
             raise SystemExit(f"Batch {b} đang ở trạng thái {status}, không transform được")
         con.commit()
@@ -423,14 +421,14 @@ def main(argv=None):
     try:
         with psycopg.connect(config.TARGET_URL) as con:
             cur = con.cursor()
-            # Chạy lại cùng batch: xóa kết quả TRANSFORM cũ của batch (stg + audit giai đoạn TRANSFORM)
+            # chạy lại cùng batch: xóa kết quả Transform cũ (stg + audit)
             for e in ENTITIES:
                 cur.execute(f"DELETE FROM stg.{e['name']} WHERE batch_id = %s", (b,))
             cur.execute("DELETE FROM audit.quarantine WHERE batch_id = %s", (b,))
             cur.execute("DELETE FROM audit.dq_result WHERE batch_id = %s", (b,))
             cur.execute("DELETE FROM audit.batch_table_log WHERE batch_id = %s AND stage = 'TRANSFORM'", (b,))
             cur.execute("DELETE FROM audit.reconciliation WHERE batch_id = %s AND check_code = 'RC-07'", (b,))
-            # Thống kê mới cho raw trước khi join (tránh kế hoạch nested loop khi raw vừa tăng mạnh)
+            # cập nhật thống kê raw trước khi join (tránh planner chọn nested loop)
             for t in ("products", "categories", "orders", "order_items", "payments", "order_item_promotions",
                       "inventory_daily_balance", "inventory_movements", "tiki_product_category", "customers", "sellers"):
                 cur.execute(f"ANALYZE raw.{t}")
@@ -451,7 +449,7 @@ def main(argv=None):
             cur.execute("""INSERT INTO audit.reconciliation (batch_id, check_code, description, source_value, target_value, passed)
                            VALUES (%s, 'RC-07', 'Số dòng đọc = ghi stg + cách ly + trùng (mọi thực thể)', %s, %s, %s)""",
                         (b, read, written + quarantined + dup, read == written + quarantined + dup))
-            # giữ phần thông báo của Extract, bỏ thông báo lỗi của lần transform trước (nếu có)
+            # giữ thông báo của Extract, xóa thông báo lỗi của lần Transform trước
             cur.execute("""UPDATE audit.batch_log SET status = 'TRANSFORMED', finished_at = NULL,
                            message = coalesce(substring(message from 'extract [0-9.]+ s'), '') || %s WHERE batch_id = %s""",
                         (f"; transform {round(time.time() - t0, 1)} s", b))
